@@ -5,7 +5,7 @@ Coworking space booking platform — monorepo.
 | Part | Path | Stack |
 |---|---|---|
 | API | [`apps/api`](apps/api) | Node.js · Fastify · Jest |
-| Web | `apps/web` *(coming soon)* | React · Vite |
+| Web | [`apps/web`](apps/web) | React · Vite · React Router · TanStack Query · CSS Modules · Vitest |
 | Infra (local) | [`docker-compose.yml`](docker-compose.yml) | PostgreSQL 16 · Mailpit |
 
 ---
@@ -34,6 +34,11 @@ npm install
 
 # Install API dependencies
 cd apps/api
+npm install
+cd ../..
+
+# Install Web dependencies
+cd apps/web
 npm install
 cd ../..
 
@@ -101,37 +106,54 @@ curl http://localhost:3000/health
 
 To run without watch mode (closer to production): `npm start`. In that case, environment variables must be provided by the shell.
 
+### Run the Web app in development
+
+```bash
+cd apps/web
+npm run dev
+```
+
+- Opens on <http://localhost:5173> with hot reload.
+- Requests to `/api/*` are proxied to the API (`/api/health` → `http://localhost:3000/health`), so no CORS setup is needed in dev. Start the API first to see the home page report it as online.
+- API base URL: `VITE_API_URL` (default `/api`) — see [`apps/web/.env.example`](apps/web/.env.example).
+- Production build: `npm run build` (output in `apps/web/dist`), preview it with `npm run preview`.
+
 ---
 
 ## 4. Tests
 
 ```bash
-cd apps/api
+cd apps/api   # or apps/web
 npm test
 ```
 
-- Runner: **Jest**
-- Test files: `apps/api/tests/**/*.test.js`
-- HTTP routes are tested with Fastify's `app.inject()` — no need to start the server or Docker for the current tests.
+| App | Runner | Test files |
+|---|---|---|
+| API | **Jest** | `apps/api/tests/**/*.test.js` — routes tested with Fastify's `app.inject()`, no server or Docker needed |
+| Web | **Vitest** + Testing Library (jsdom) | `apps/web/src/**/*.test.{js,jsx}`, next to the code they test — `fetch` is mocked, no API needed |
+
+In `apps/web`, `npm run test:watch` re-runs tests on every change.
 
 ---
 
 ## 5. Lint & formatting
 
-All commands run from `apps/api`:
+Same commands in `apps/api` and `apps/web`:
 
 | Command | What it does |
 |---|---|
-| `npm run lint` | Runs ESLint on the whole API |
+| `npm run lint` | Runs ESLint on the whole app |
 | `npm run format:check` | Checks formatting with Prettier (no changes) |
 | `npm run format` | Formats every file with Prettier |
 
-Prettier rules: single quotes, semicolons, trailing commas, 100-char lines (see [`apps/api/.prettierrc`](apps/api/.prettierrc)).
+Prettier rules (identical for both apps): single quotes, semicolons, trailing commas, 100-char lines (see [`apps/api/.prettierrc`](apps/api/.prettierrc)).
 
 **Before opening a PR**, make sure these pass:
 
 ```bash
 npm run lint && npm run format:check && npm test
+# apps/web only: also check the production build
+npm run build
 ```
 
 ---
@@ -157,12 +179,22 @@ See [`docs/ci-cd.md`](docs/ci-cd.md) for branch naming, protection rules and CI 
 ```text
 .
 ├── apps/
-│   └── api/
+│   ├── api/
+│   │   ├── src/
+│   │   │   ├── app.js          # Fastify app factory (used by server + tests)
+│   │   │   ├── server.js       # Entry point: starts the HTTP server
+│   │   │   └── routes/         # Route plugins (health, ...)
+│   │   └── tests/              # Jest tests
+│   └── web/
 │       ├── src/
-│       │   ├── app.js          # Fastify app factory (used by server + tests)
-│       │   ├── server.js       # Entry point: starts the HTTP server
-│       │   └── routes/         # Route plugins (health, ...)
-│       └── tests/              # Jest tests
+│       │   ├── main.jsx        # Entry point: mounts React
+│       │   ├── app/            # App root, route definitions, router
+│       │   ├── pages/          # One component per route (+ its .module.css)
+│       │   ├── components/     # Reusable UI (layout/, ...)
+│       │   ├── lib/            # Non-UI helpers (apiClient, ...)
+│       │   ├── styles/         # global.css: reset + design tokens (CSS variables)
+│       │   └── test/           # Vitest setup + test helpers
+│       └── vite.config.js      # Vite, dev proxy and Vitest config
 ├── docs/                       # Project documentation
 ├── .github/                    # CI workflow + PR template
 ├── .husky/                     # Git hooks
