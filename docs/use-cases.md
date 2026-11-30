@@ -2,6 +2,8 @@
 
 Business view of who does what with the system. Not technical design (no API routes, no React components).
 
+Bounded contexts and glossary: [DOMAIN.md](./DOMAIN.md). Data model: [mcd.md](./mcd.md) / [mld.md](./mld.md).
+
 **Actors**
 
 | Actor (FR) | Actor (EN) | Role |
@@ -36,7 +38,8 @@ flowchart LR
   Admin -->|View dashboard| App
 
   System -->|Send 24h reminder| App
-  App -->|Send email| Email
+  App -->|Notify admin on registration| Email
+  App -->|Booking emails| Email
 ```
 
 ---
@@ -49,15 +52,13 @@ flowchart LR
   App[CoWork'Space]
 
   Member --> UC1[Register]
-  Member --> UC2[Confirm email]
-  Member --> UC3[Log in]
-  Member --> UC4[Reset password]
-  Member --> UC5[View floor plan]
-  Member --> UC6[Book a desk or room]
-  Member --> UC7[Create recurring booking]
-  Member --> UC8[Edit or cancel booking]
-  Member --> UC9[View my bookings]
-  Member --> UC10[Update profile]
+  Member --> UC2[Log in]
+  Member --> UC3[View floor plan]
+  Member --> UC4[Book a desk or room]
+  Member --> UC5[Create recurring booking]
+  Member --> UC6[Edit or cancel booking]
+  Member --> UC7[View my bookings]
+  Member --> UC8[Update profile]
 
   UC1 -.-> App
   UC2 -.-> App
@@ -67,20 +68,16 @@ flowchart LR
   UC6 -.-> App
   UC7 -.-> App
   UC8 -.-> App
-  UC9 -.-> App
-  UC10 -.-> App
 ```
 
 | Use case | Goal | Preconditions | Notes |
 |---|---|---|---|
-| Register | Create an account | — | Often stays `pending` until admin approval |
-| Confirm email | Prove email ownership | Registration started | Token link |
-| Log in | Open a session | Account active | |
-| Reset password | Recover access | Valid email | |
+| Register | Create an account | — | Status `PENDING_APPROVAL` ; **admins** are emailed |
+| Log in | Open a session | Account `ACTIVE` | No email self-verification |
 | View floor plan | See desks / rooms layout | Logged in | |
-| Book a desk or room | Lock a time slot | Active member ; space exists | Conflict → error |
-| Create recurring booking | Repeat a slot | Same as book | Team rule if one occurrence conflicts |
-| Edit or cancel booking | Change or free a slot | Owns the booking ; within allowed window | Triggers cancellation email |
+| Book a desk or room | Lock a time slot | Active member ; space exists | Conflict → error ; confirmation email |
+| Create recurring booking | Repeat a slot | Same as book | Conflicting occurrence → warning, no booking |
+| Edit or cancel booking | Change or free a slot | Owns the booking ; ≥ 1 h before start | Cancellation email |
 | View my bookings | See history / upcoming | Logged in | |
 | Update profile | Change personal data | Logged in | Photo = optional bonus |
 
@@ -112,9 +109,9 @@ flowchart LR
 
 | Use case | Goal | Notes |
 |---|---|---|
-| Approve registration | Turn pending account into active member | Manual validation |
+| Approve registration | Turn `PENDING_APPROVAL` into `ACTIVE` | Manual validation (no member email verify) |
 | Activate / deactivate member | Grant or revoke booking rights | |
-| List members | Browse accounts | |
+| List members | Browse accounts | Incl. pending registrations |
 | Create / edit / delete space | Maintain desk / room catalog | Incl. capacity, type |
 | Manage equipment | Attach gear to spaces | |
 | View dashboard | See today’s bookings + weekly occupancy | |
@@ -122,7 +119,9 @@ flowchart LR
 
 ---
 
-## 4. System (automated)
+## 4. System (automated) — emails
+
+MVP emails only:
 
 ```mermaid
 flowchart LR
@@ -130,26 +129,25 @@ flowchart LR
   App[CoWork'Space]
   Email((Email system))
 
-  System -->|Every tick / cron| R1[Send 24h booking reminder]
-  App -->|On booking created| R2[Send confirmation email]
-  App -->|On booking cancelled| R3[Send cancellation email]
-  App -->|On registration| R4[Send email verification]
-  App -->|On password reset| R5[Send reset link]
+  App -->|MemberRegistered| N0[Email admins — new pending member]
+  App -->|BookingConfirmed| N1[Email member — confirmation]
+  System -->|Cron ~24h before| N2[Email member — reminder]
+  App -->|BookingCancelled| N3[Email member — cancellation]
 
-  R1 --> Email
-  R2 --> Email
-  R3 --> Email
-  R4 --> Email
-  R5 --> Email
+  N0 --> Email
+  N1 --> Email
+  N2 --> Email
+  N3 --> Email
 ```
 
-| Use case | Trigger | Actor |
+| Use case | Trigger | Recipient |
 |---|---|---|
-| Send confirmation email | Booking created | System via app |
-| Send cancellation email | Booking cancelled | System via app |
-| Send 24h reminder | Cron (~24h before start) | System |
-| Send email verification | Registration | System via app |
-| Send reset link | Password reset requested | System via app |
+| Notify admins of new registration | `MemberRegistered` | Admin(s) |
+| Send confirmation email | Booking created | Member |
+| Send 24h reminder | Cron (~24h before start) | Member |
+| Send cancellation email | Booking cancelled | Member |
+
+**Not in MVP:** member email verification, “account approved” mail, password-reset mail, reschedule mail.
 
 ---
 
@@ -157,32 +155,32 @@ flowchart LR
 
 | Use cases (group) | Bounded context |
 |---|---|
-| Register, log in, reset password, profile, approve / activate member | Identity & Access |
+| Register, log in, profile, approve / activate member | Identity & Access |
 | Floor plan, CRUD spaces, equipment | Space Catalog |
 | Book, recur, edit, cancel, my bookings, conflicts | Booking (core) |
-| All email / reminder flows | Notifications |
-| Dashboard, occupancy, export PDF, admin member lists (orchestration) | Operations (Pilotage) |
+| Admin notify + booking confirmation / reminder / cancellation | Notifications |
+| Dashboard, occupancy, export PDF | Reporting (Pilotage) |
 
 ---
 
 ## 6. Critical scenarios (short)
 
+### Register + admin approval
+
+1. Visitor registers → `PENDING_APPROVAL`  
+2. Admins receive a notification email  
+3. Admin approves → `ACTIVE`  
+4. Member can log in and book  
+
 ### Book a space (happy path)
 
-1. Active member chooses desk or room
-2. Picks date / time slot
-3. System checks conflicts
-4. Booking is created
-5. Confirmation email is sent
+1. Active member chooses desk or room  
+2. Picks date / time slot  
+3. System checks conflicts  
+4. Booking is created  
+5. Confirmation email is sent to the member  
 
 **Alt.** Slot taken → error, no booking.
-
-### Approve registration
-
-1. Admin opens pending members
-2. Approves one account
-3. Member status becomes `active`
-4. Member can log in and book
 
 ---
 
@@ -190,4 +188,5 @@ flowchart LR
 
 - Payments / subscriptions  
 - Multi-site coworking  
-- Chat / messaging between members
+- Chat / messaging between members  
+- Member email self-verification / password-reset emails  

@@ -148,7 +148,8 @@ docs: add README
 ```
 
 Workflow: branch → pull request → 1 review + green CI → merge.
-See [`docs/ci-cd.md`](docs/ci-cd.md) for branch naming, protection rules and CI details.
+See [`docs/ci-cd.md`](docs/ci-cd.md) for branch naming, protection rules and CI details.  
+Full documentation index: [`docs/README.md`](docs/README.md).
 
 ---
 
@@ -163,8 +164,8 @@ See [`docs/ci-cd.md`](docs/ci-cd.md) for branch naming, protection rules and CI 
 │       │   ├── server.js       # Entry point: starts the HTTP server
 │       │   └── routes/         # Route plugins (health, ...)
 │       └── tests/              # Jest tests
-├── docs/                       # Project documentation
-├── .github/                    # CI workflow + PR template
+├── docs/                       # Domain, data model, CI, test scenario… (see docs/README.md)
+├── .github/                    # CI + Gitleaks workflows + PR template
 ├── .husky/                     # Git hooks
 ├── docker-compose.yml          # Postgres + Mailpit
 └── .env.example                # Environment template

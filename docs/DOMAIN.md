@@ -8,6 +8,8 @@ the client and the code.
 > the code (classes, methods, folders, API routes). If a new business concept
 > appears, add it here first.
 
+Related: [use-cases.md](./use-cases.md) · [mcd.md](./mcd.md) · [mld.md](./mld.md) · [tech-choices.md](./tech-choices.md)
+
 ---
 
 ## 1. Domain overview
@@ -26,9 +28,9 @@ causes **double-bookings**. The core value of the product is:
 | # | Context (code module) | Type | Responsibility | DDD depth |
 |---|---|---|---|---|
 | 1 | **Booking** (`booking`) | **Core** | Book, reschedule, cancel, recurring bookings, availability, history | Full DDD (aggregates, value objects, policies, events) |
-| 2 | **Identity & Access** (`identity`) | Supporting | Registration, email verification, manual approval, login, password reset, profile, roles, account deletion | Light DDD (entity + value objects) |
+| 2 | **Identity & Access** (`identity`) | Supporting | Registration, admin approval, login, profile, roles, activate / deactivate | Light DDD (entity + value objects) |
 | 3 | **Space Catalog** (`catalog`) | Supporting | Spaces (desks, meeting rooms), equipment, capacity, floor plan position | CRUD (thin domain) |
-| 4 | **Notifications** (`notification`) | Generic | Sends emails in reaction to domain events (confirmation, 24h reminder, cancellation, verification, reset) | Technical, event-driven |
+| 4 | **Notifications** (`notification`) | Generic | Emails: booking confirmation, 24h reminder, cancellation ; notify admin on new registration | Technical, event-driven |
 | 5 | **Reporting** (`reporting`) | Supporting | Admin dashboard: today's bookings, weekly occupancy rate | Read-only (queries, no aggregates) |
 
 ### 2.1 Context map
@@ -46,15 +48,15 @@ causes **double-bookings**. The core value of the product is:
 └──────┬───────┘                      └──────────┬───────────┘
        │                                         │ domain events
        │ read                                    │ BookingConfirmed
-       │                                         │ BookingRescheduled
        ▼                                         │ BookingCancelled
 ┌──────────────┐        read                     ▼
 │  Reporting   │ ◄──────────────────  ┌──────────────────────┐
 │ (reporting)  │                      │    Notifications     │
 └──────────────┘                      │   (notification)     │
                                       └──────────────────────┘
-                     Identity also emits: MemberRegistered,
-                     PasswordResetRequested, RegistrationApproved
+                     Identity emits: MemberRegistered
+                     → email to admin(s) (profile awaiting approval)
+                     Cron: BookingReminderDue (24h)
 ```
 
 Relationships:
@@ -64,6 +66,8 @@ Relationships:
   infrastructure. Booking never imports another context's entities.
 - **Booking → Notifications**: publish/subscribe through domain events.
   Booking does not know that emails exist.
+- **Identity → Notifications**: `MemberRegistered` notifies **admins** (no
+  member email-verification flow).
 - **Reporting**: read-only access to Booking and Catalog data (SQL queries /
   read models). It never modifies them.
 
@@ -132,15 +136,17 @@ BK-03 even with concurrent requests.
 `role`, `accountStatus`.
 
 **Value objects**: `EmailAddress`, `Profile` (firstName, lastName, phone,
-photoUrl), `Role`, `AccountStatus`, `VerificationToken`, `PasswordResetToken`
+photoUrl), `Role`, `AccountStatus`
 
 **Account lifecycle**
 
+There is **no** email self-verification. The member registers ; an **admin**
+approves the account (and is notified on registration).
+
 ```
-register ──► PENDING_EMAIL_VERIFICATION ──verifyEmail──► PENDING_APPROVAL
-                                                             │ approveRegistration (admin)
-                                                             ▼
-                                   INACTIVE ◄──deactivate── ACTIVE
+register ──► PENDING_APPROVAL ──approveRegistration (admin)──► ACTIVE
+                                                                  │
+                                   INACTIVE ◄──deactivate─────────┘
                                             ──reactivate──►
 ```
 
@@ -149,15 +155,13 @@ register ──► PENDING_EMAIL_VERIFICATION ──verifyEmail──► PENDING
 | ID-01 | An email address is unique and well-formed. |
 | ID-02 | Passwords are never stored in clear text (hashed). |
 | ID-03 | A member can log in only when `ACTIVE`. |
-| ID-04 | Verification and reset tokens expire and are single-use. |
-| ID-05 | Only an admin can approve, deactivate or reactivate a member. |
+| ID-04 | Only an admin can approve, deactivate or reactivate a member. |
+| ID-05 | On `MemberRegistered`, every admin receives a notification email. |
 
-**Use cases**: `RegisterMember`, `VerifyEmail`, `ApproveRegistration`,
-`LogIn`, `RequestPasswordReset`, `ResetPassword`, `UpdateProfile`,
-`DeactivateMember`, `ReactivateMember`, `ListMembers`
+**Use cases**: `RegisterMember`, `ApproveRegistration`, `LogIn`,
+`UpdateProfile`, `DeactivateMember`, `ReactivateMember`, `ListMembers`
 
-**Domain events**: `MemberRegistered`, `RegistrationApproved`,
-`PasswordResetRequested`
+**Domain events**: `MemberRegistered`, `RegistrationApproved`
 
 ### 3.3 Space Catalog
 
@@ -179,17 +183,19 @@ register ──► PENDING_EMAIL_VERIFICATION ──verifyEmail──► PENDING
 
 ### 3.4 Notifications
 
-Listens to domain events and sends emails (texts in **French**).
+Listens to domain events / cron and sends emails (texts in **French**).
 
-| Trigger | Notification |
-|---|---|
-| `MemberRegistered` | Email verification link |
-| `RegistrationApproved` | Account approved |
-| `PasswordResetRequested` | Password reset link |
-| `BookingConfirmed` | Booking confirmation |
-| `BookingRescheduled` | Booking update |
-| `BookingCancelled` | Cancellation |
-| Scheduled job (every N min) | Reminder 24h before start (`BookingReminderDue`) |
+**MVP email scope (only these):**
+
+| Trigger | Recipient | Notification |
+|---|---|---|
+| `MemberRegistered` | **Admin(s)** | New member awaiting approval |
+| `BookingConfirmed` | Member | Booking confirmation |
+| Scheduled job | Member | Reminder 24h before start (`BookingReminderDue`) |
+| `BookingCancelled` | Member | Cancellation |
+
+Out of MVP email scope: email verification link, “account approved”, password
+reset, reschedule notice.
 
 Port: `EmailSender` (Mailpit locally, SMTP provider in production).
 
@@ -209,14 +215,12 @@ Read-only queries, no aggregates.
 | Membre | `Member` | Entity (aggregate root) | identity | Person registered in the coworking space. |
 | Administrateur / gérant | `Admin` (role `ADMIN`) | Value (Role) | identity | Member who manages spaces and members. |
 | Rôle | `Role` | Value object | identity | `MEMBER` or `ADMIN`. |
-| Statut du compte | `AccountStatus` | Value object | identity | `PENDING_EMAIL_VERIFICATION`, `PENDING_APPROVAL`, `ACTIVE`, `INACTIVE`. |
+| Statut du compte | `AccountStatus` | Value object | identity | `PENDING_APPROVAL`, `ACTIVE`, `INACTIVE`. |
 | Adresse e-mail | `EmailAddress` | Value object | identity | Valid, normalized (lowercase) email. |
 | Profil | `Profile` | Value object | identity | First name, last name, phone, photo. |
-| Inscription | `registration` / `RegisterMember` | Use case | identity | Account creation by a visitor. |
-| Validation de l'e-mail | `VerifyEmail` | Use case | identity | Member confirms their email via a link. |
-| Validation de l'inscription | `ApproveRegistration` | Use case | identity | Admin manually approves a new member. |
-| Jeton de vérification | `VerificationToken` | Value object | identity | Single-use, expiring token sent by email. |
-| Réinitialisation du mot de passe | `ResetPassword` / `PasswordResetToken` | Use case / VO | identity | Forgotten password flow. |
+| Inscription | `registration` / `RegisterMember` | Use case | identity | Account creation by a visitor → `PENDING_APPROVAL`. |
+| Validation de l'inscription | `ApproveRegistration` | Use case | identity | Admin manually approves a new member (no email self-verify). |
+| Notification nouvel inscrit | `NewMemberPendingNotification` | Notification | notification | Email to admin(s) when someone registers. |
 | Espace | `Space` | Entity (aggregate root) | catalog | Any bookable place (desk or room). |
 | Type d'espace | `SpaceType` | Value object | catalog | `DESK` or `MEETING_ROOM`. |
 | Poste de travail (open space) | `Desk` (`SpaceType.DESK`) | Value | catalog | Individual seat in the open space. |
@@ -244,7 +248,9 @@ Read-only queries, no aggregates.
 | Réservation modifiée (événement) | `BookingRescheduled` | Domain event | booking | Emitted after a reschedule. |
 | Réservation annulée (événement) | `BookingCancelled` | Domain event | booking | Emitted after a cancellation. |
 | Rappel 24h | `BookingReminder` | Notification | notification | Email sent 24h before start. |
-| Notification | `Notification` / `EmailSender` | Port | notification | Outgoing message to a member. |
+| Confirmation de réservation | `BookingConfirmation` | Notification | notification | Email to the member after booking. |
+| Annulation (email) | `BookingCancellationEmail` | Notification | notification | Email to the member after cancellation. |
+| Notification | `Notification` / `EmailSender` | Port | notification | Outgoing email to a member or admin. |
 | Tableau de bord | `Dashboard` | Read model | reporting | Admin overview. |
 | Réservations du jour | `DailyBookingCount` | Query | reporting | Count of today's bookings. |
 | Taux d'occupation | `OccupancyRate` / `WeeklyOccupancyRate` | Query | reporting | Booked hours / available hours. |
@@ -278,10 +284,14 @@ Domain unit tests use in-memory repositories (no database).
 
 ---
 
-## 6. Open questions for the client
+## 6. Client decisions (frozen for MVP)
 
-- Opening hours and minimum/maximum booking duration? 9-19 - 15min - 4hours
-- Can a member hold several bookings at the same time (e.g. a desk + a room)? no
-- Cancellation deadline (e.g. no cancellation less than 1h before)? 1hr
-- Recurring booking: maximum horizon (e.g. 3 months)? What to do with conflicting occurrences? 3 months - warning, no booking made
-- Private event: what exactly do other members see (busy slot only)? busy slot
+| Question | Decision |
+|---|---|
+| Opening hours and min / max booking duration? | **9:00–19:00** · **15 min** min · **4 h** max |
+| Can a member hold several overlapping bookings (e.g. desk + room)? | **No** |
+| Cancellation / reschedule deadline? | Not allowed less than **1 hour** before start |
+| Recurring booking horizon? Conflicts? | Max **3 months** · conflicting occurrence → **warning, no booking** for that slot |
+| Private event: what do other members see? | **Busy slot only** (no title / details) |
+
+Related data model: [mcd.md](./mcd.md), [mld.md](./mld.md).
