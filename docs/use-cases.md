@@ -29,6 +29,7 @@ flowchart LR
   Member -->|View floor plan| App
   Member -->|Manage profile| App
   Member -->|Cancel or edit booking| App
+  Member --->|Delete account| App
 
   Admin -->|Approve registration| App
   Admin -->|Activate / deactivate member| App
@@ -50,14 +51,16 @@ flowchart LR
 
   Member --> UC1[Register]
   Member --> UC2[Confirm email]
-  Member --> UC3[Log in]
-  Member --> UC4[Reset password]
-  Member --> UC5[View floor plan]
-  Member --> UC6[Book a desk or room]
-  Member --> UC7[Create recurring booking]
-  Member --> UC8[Edit or cancel booking]
-  Member --> UC9[View my bookings]
-  Member --> UC10[Update profile]
+  Member --> UC3[Receive registration validation email]
+  Member --> UC4[Log in]
+  Member --> UC5[Reset password]
+  Member --> UC6[View floor plan]
+  Member --> UC7[Book a desk or room]
+  Member --> UC8[Create recurring booking]
+  Member --> UC9[Edit or cancel booking]
+  Member --> UC10[View my bookings]
+  Member --> UC11[Update profile]
+  Member --> UC12[Delete account]
 
   UC1 -.-> App
   UC2 -.-> App
@@ -69,12 +72,15 @@ flowchart LR
   UC8 -.-> App
   UC9 -.-> App
   UC10 -.-> App
+  UC11 -.-> App
+  UC12 -.-> App
 ```
 
 | Use case | Goal | Preconditions | Notes |
 |---|---|---|---|
 | Register | Create an account | — | Often stays `pending` until admin approval |
 | Confirm email | Prove email ownership | Registration started | Token link |
+| Receive registration validation email | Account approved | Registration approved by admin | |
 | Log in | Open a session | Account active | |
 | Reset password | Recover access | Valid email | |
 | View floor plan | See desks / rooms layout | Logged in | |
@@ -83,6 +89,7 @@ flowchart LR
 | Edit or cancel booking | Change or free a slot | Owns the booking ; within allowed window | Triggers cancellation email |
 | View my bookings | See history / upcoming | Logged in | |
 | Update profile | Change personal data | Logged in | Photo = optional bonus |
+| Delete account | Remove all personal info | Logged in | Account archived for set amount of time before permanent deletion (RGPD)
 
 ---
 
@@ -133,22 +140,28 @@ flowchart LR
   System -->|Every tick / cron| R1[Send 24h booking reminder]
   App -->|On booking created| R2[Send confirmation email]
   App -->|On booking cancelled| R3[Send cancellation email]
-  App -->|On registration| R4[Send email verification]
-  App -->|On password reset| R5[Send reset link]
+  App -->|On booking modification| R4[Send modification validation or rejection email]
+  App -->|On registration| R5[Send email verification]
+  App -->|On registration validation by admin| R6[Send confirmation of registration email]
+  App -->|On password reset| R7[Send reset link]
 
   R1 --> Email
   R2 --> Email
   R3 --> Email
   R4 --> Email
   R5 --> Email
+  R6 --> Email
+  R7 --> Email
 ```
 
 | Use case | Trigger | Actor |
 |---|---|---|
 | Send confirmation email | Booking created | System via app |
 | Send cancellation email | Booking cancelled | System via app |
+| Send modification email | Booking unchanged or changed | System via app |
 | Send 24h reminder | Cron (~24h before start) | System |
 | Send email verification | Registration | System via app |
+| Send registration validation email | Registration validation | System via app | 
 | Send reset link | Password reset requested | System via app |
 
 ---
@@ -157,7 +170,7 @@ flowchart LR
 
 | Use cases (group) | Bounded context |
 |---|---|
-| Register, log in, reset password, profile, approve / activate member | Identity & Access |
+| Register, log in, reset password, profile, approve / activate member, delete account | Identity & Access |
 | Floor plan, CRUD spaces, equipment | Space Catalog |
 | Book, recur, edit, cancel, my bookings, conflicts | Booking (core) |
 | All email / reminder flows | Notifications |
@@ -182,7 +195,8 @@ flowchart LR
 1. Admin opens pending members
 2. Approves one account
 3. Member status becomes `active`
-4. Member can log in and book
+4. Member receives automated email
+5. Member can log in and book
 
 ---
 
