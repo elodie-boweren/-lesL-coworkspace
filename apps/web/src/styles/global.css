@@ -1,0 +1,38 @@
+/* Design tokens — reuse these variables in CSS Modules instead of hard-coded values. */
+:root {
+  --color-bg: #f7f7f9;
+  --color-surface: #ffffff;
+  --color-text: #1b1b24;
+  --color-text-muted: #5f5f6e;
+  --color-border: #e3e3ea;
+  --color-primary: #2f5bea;
+  --color-success: #1d8a4e;
+  --color-danger: #c62f2f;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2rem;
+
+  --radius: 6px;
+  --font-sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+a {
+  color: var(--color-primary);
+}
