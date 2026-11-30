@@ -104,6 +104,19 @@ curl http://localhost:3000/health
 # {"status":"ok","uptime":1.23}
 ```
 
+#### Test email (Nodemailer → Mailpit)
+
+With Mailpit running (`docker compose up -d`), from another terminal:
+
+```bash
+curl -X POST http://localhost:3000/dev/emails/test \
+  -H 'content-type: application/json' \
+  -d '{"to":"test@cowork.local"}'
+```
+
+Open <http://localhost:8025> — the message should appear.  
+Route disabled when `NODE_ENV=production`.
+
 To run without watch mode (closer to production): `npm start`. In that case, environment variables must be provided by the shell.
 
 ### Run the Web app in development
