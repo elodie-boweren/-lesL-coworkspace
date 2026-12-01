@@ -1,4 +1,4 @@
-const { MEMBER_REGISTERED, memberRegistered } = require('../identity/domain/events');
+const { MEMBER_REGISTERED, memberRegistered } = require('../../identity/domain/events');
 
 /**
  * Dev-only helpers to verify SMTP / Mailpit wiring.
