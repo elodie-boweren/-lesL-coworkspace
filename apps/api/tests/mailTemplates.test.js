@@ -2,7 +2,12 @@ const {
   bookingConfirmationEmail,
   bookingReminderEmail,
   bookingCancellationEmail,
+  bookingModificationAcceptedEmail,
+  bookingModificationRejectedEmail,
   newMemberPendingEmail,
+  registrationApprovedEmail,
+  passwordResetEmail,
+  emailVerificationEmail,
 } = require('../src/notification/application/mailTemplates');
 
 describe('mailTemplates', () => {
@@ -49,6 +54,36 @@ describe('mailTemplates', () => {
     expect(mail.text).toMatch(/annul/i);
   });
 
+  it('builds modification accepted email', () => {
+    const mail = bookingModificationAcceptedEmail({
+      to: 'member@cowork.local',
+      memberName: 'Ada',
+      spaceName: 'Salle A',
+      previousStartsAt: new Date('2026-12-01T09:00:00.000Z'),
+      previousEndsAt: new Date('2026-12-01T10:00:00.000Z'),
+      startsAt: new Date('2026-12-01T14:00:00.000Z'),
+      endsAt: new Date('2026-12-01T16:00:00.000Z'),
+    });
+
+    expect(mail.subject).toMatch(/Modification.*confirmée/i);
+    expect(mail.text).toMatch(/acceptée/i);
+    expect(mail.text).toContain('Nouveau créneau');
+  });
+
+  it('builds modification rejected email (conflict)', () => {
+    const mail = bookingModificationRejectedEmail({
+      to: 'member@cowork.local',
+      memberName: 'Ada',
+      spaceName: 'Salle A',
+      requestedStartsAt: slot.startsAt,
+      requestedEndsAt: slot.endsAt,
+    });
+
+    expect(mail.subject).toMatch(/refusée/i);
+    expect(mail.text).toMatch(/conflit/i);
+    expect(mail.text).toMatch(/inchangée/i);
+  });
+
   it('builds admin notification for new pending member', () => {
     const mail = newMemberPendingEmail({
       to: 'admin@cowork.local',
@@ -59,5 +94,42 @@ describe('mailTemplates', () => {
     expect(mail.to).toBe('admin@cowork.local');
     expect(mail.subject).toMatch(/attente/i);
     expect(mail.text).toContain('newbie@cowork.local');
+  });
+
+  it('builds registration approved email for the member', () => {
+    const mail = registrationApprovedEmail({
+      to: 'newbie@cowork.local',
+      memberName: 'Bob',
+    });
+
+    expect(mail.to).toBe('newbie@cowork.local');
+    expect(mail.subject).toMatch(/validée/i);
+    expect(mail.text).toMatch(/réserver/i);
+  });
+
+  it('builds password reset email with link', () => {
+    const mail = passwordResetEmail({
+      to: 'member@cowork.local',
+      memberName: 'Ada',
+      resetUrl: 'https://cowork.local/reset?token=abc',
+    });
+
+    expect(mail.subject).toMatch(/mot de passe/i);
+    expect(mail.text).toContain('https://cowork.local/reset?token=abc');
+  });
+
+  it('requires resetUrl for password reset', () => {
+    expect(() => passwordResetEmail({ to: 'a@b.c' })).toThrow(/resetUrl/);
+  });
+
+  it('builds email verification link', () => {
+    const mail = emailVerificationEmail({
+      to: 'newbie@cowork.local',
+      memberName: 'Bob',
+      verificationUrl: 'https://cowork.local/verify?token=xyz',
+    });
+
+    expect(mail.subject).toMatch(/e-mail/i);
+    expect(mail.text).toContain('https://cowork.local/verify?token=xyz');
   });
 });
