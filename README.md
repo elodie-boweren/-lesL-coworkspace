@@ -174,18 +174,41 @@ See [`docs/ci-cd.md`](docs/ci-cd.md) for branch naming, protection rules and CI 
 
 ---
 
+## Docker images (production-style)
+
+```bash
+# API — entrypoint runs `prisma migrate deploy` when prisma/ is present, then starts the server
+docker build -t cowork-api ./apps/api
+
+# Web (frontend) — Vite build served by nginx
+docker build -t cowork-web ./apps/web
+```
+
+Run examples:
+
+```bash
+docker run --rm -p 3000:3000 --env-file .env cowork-api
+docker run --rm -p 8080:80 cowork-web   # http://localhost:8080
+```
+
+---
+
 ## Project structure
 
 ```text
 .
 ├── apps/
 │   ├── api/
+│   │   ├── Dockerfile          # migrate deploy + start
+│   │   ├── docker-entrypoint.sh
 │   │   ├── src/
 │   │   │   ├── app.js          # Fastify app factory (used by server + tests)
 │   │   │   ├── server.js       # Entry point: starts the HTTP server
 │   │   │   └── routes/         # Route plugins (health, ...)
 │   │   └── tests/              # Jest tests
 │   └── web/
+│       ├── Dockerfile          # Vite build + nginx
+│       ├── nginx.conf
 │       ├── src/
 │       │   ├── main.jsx        # Entry point: mounts React
 │       │   ├── app/            # App root, route definitions, router

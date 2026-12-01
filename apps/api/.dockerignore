@@ -1,0 +1,12 @@
+node_modules
+coverage
+tests
+.git
+*.md
+.env
+.env.*
+!.env.example
+eslint.config.js
+jest.config.js
+.prettierrc
+.prettierignore
