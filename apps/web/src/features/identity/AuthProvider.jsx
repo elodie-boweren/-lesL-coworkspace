@@ -1,0 +1,63 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo, useState } from 'react';
+import { setAuthToken } from '../../lib/apiClient.js';
+import { AuthContext, ROLES } from './authContext.js';
+
+export const SESSION_STORAGE_KEY = 'cowork.session';
+
+function readStoredSession() {
+  try {
+    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    const session = raw ? JSON.parse(raw) : null;
+    return session?.token && session?.member ? session : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeSession(session) {
+  try {
+    if (session) {
+      window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    } else {
+      window.localStorage.removeItem(SESSION_STORAGE_KEY);
+    }
+  } catch {
+    // Storage unavailable (private mode…): the session simply won't survive a reload.
+  }
+}
+
+/** Keeps the logged-in member (and their JWT) for the whole app. */
+export default function AuthProvider({ children }) {
+  const queryClient = useQueryClient();
+  const [session, setSession] = useState(() => {
+    const stored = readStoredSession();
+    setAuthToken(stored?.token);
+    return stored;
+  });
+
+  const signIn = useCallback((newSession) => {
+    setAuthToken(newSession.token);
+    storeSession(newSession);
+    setSession(newSession);
+  }, []);
+
+  const signOut = useCallback(() => {
+    setAuthToken(null);
+    storeSession(null);
+    setSession(null);
+    queryClient.clear();
+  }, [queryClient]);
+
+  const value = useMemo(
+    () => ({
+      member: session?.member ?? null,
+      isAdmin: session?.member?.role === ROLES.ADMIN,
+      signIn,
+      signOut,
+    }),
+    [session, signIn, signOut],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}

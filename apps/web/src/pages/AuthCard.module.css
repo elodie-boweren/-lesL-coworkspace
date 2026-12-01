@@ -1,0 +1,70 @@
+/* Shared by LoginPage and RegisterPage (card centered on the page, see wireframe 01). */
+.card {
+  width: 100%;
+  max-width: 372px;
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  border: 2px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.wide {
+  max-width: 560px;
+}
+
+.title {
+  margin-bottom: var(--space-4);
+  text-align: center;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+}
+
+.alert {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-danger);
+  color: var(--color-danger);
+  font-size: 0.9375rem;
+}
+
+.success {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--status-free-border);
+  background: var(--status-free-bg);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.switchLink {
+  display: block;
+  margin-top: var(--space-4);
+  font-weight: 600;
+  text-align: center;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 520px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+}

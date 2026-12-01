@@ -26,6 +26,7 @@ export default [
   {
     files: ['**/*.test.{js,jsx}', 'src/test/**'],
     languageOptions: { globals: { ...globals.node, ...globals.vitest } },
+    rules: { 'react-refresh/only-export-components': 'off' },
   },
   {
     files: ['*.config.js'],

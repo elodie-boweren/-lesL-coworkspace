@@ -1,4 +1,4 @@
-import { ApiError, apiGet, apiPost } from './apiClient.js';
+import { ApiError, apiGet, apiPost, setAuthToken } from './apiClient.js';
 
 const jsonResponse = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -29,6 +29,18 @@ describe('apiClient', () => {
 
     expect(fetchMock.mock.calls[0][0]).toBe('https://api.example.test/health');
     vi.unstubAllEnvs();
+  });
+
+  it('sends the JWT as a Bearer token once logged in', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => jsonResponse({}));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiGet('/bookings');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
+
+    setAuthToken('jwt-123');
+    await apiGet('/bookings');
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer jwt-123');
   });
 
   it('sends a JSON body on POST', async () => {
