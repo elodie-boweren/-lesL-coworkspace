@@ -1,6 +1,6 @@
 const Fastify = require('fastify');
-const healthRoutes = require('./routes/health');
-const devEmailRoutes = require('./routes/devEmails');
+const healthRoutes = require('./shared/http/health');
+const devEmailRoutes = require('./notification/http/devEmails');
 const { registerNotification } = require('./notification/register');
 
 function buildApp(options = {}) {

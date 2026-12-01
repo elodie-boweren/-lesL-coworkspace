@@ -265,15 +265,15 @@ apps/api/src/
 │   ├── domain/             # Booking, TimeSlot, RecurrenceRule, AvailabilityPolicy, ports
 │   ├── application/        # BookSpace, RescheduleBooking, CancelBooking, ...
 │   ├── infrastructure/     # PrismaBookingRepository, InMemoryBookingRepository, PdfExporter
-│   └── presentation/       # Fastify routes + request/response schemas
+│   └── http/       # Fastify routes + request/response schemas
 ├── identity/   (same 4 folders)
 ├── catalog/    (same 4 folders)
 ├── notification/           # event handlers + EmailSender adapters
 └── reporting/              # queries + routes
 ```
 
-Dependency rule: `presentation → application → domain ← infrastructure`.
-`domain/` imports nothing from Fastify, Prisma or any other context.
+Dependency rule: `http → application → domain ← infrastructure`.
+`domain/` imports nothing from Fastify, Prisma or any other context (enforced by ESLint).
 Domain unit tests use in-memory repositories (no database).
 
 ---
