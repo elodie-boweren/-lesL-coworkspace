@@ -104,6 +104,25 @@ curl http://localhost:3000/health
 # {"status":"ok","uptime":1.23}
 ```
 
+#### Test email (Nodemailer → Mailpit)
+
+With Mailpit running (`docker compose up -d`), set `ADMIN_EMAILS` in `.env`, then:
+
+```bash
+# Raw SMTP smoke test
+curl -X POST http://localhost:3000/dev/emails/test \
+  -H 'content-type: application/json' \
+  -d '{"to":"test@cowork.local"}'
+
+# DoD path: MemberRegistered → handler → email admin(s)
+curl -X POST http://localhost:3000/dev/emails/member-registered \
+  -H 'content-type: application/json' \
+  -d '{"email":"newbie@cowork.local","firstName":"Ada","lastName":"Lovelace"}'
+```
+
+Open <http://localhost:8025> — both messages should appear (admin mail for the second).  
+Routes disabled when `NODE_ENV=production`.
+
 To run without watch mode (closer to production): `npm start`. In that case, environment variables must be provided by the shell.
 
 ### Run the Web app in development

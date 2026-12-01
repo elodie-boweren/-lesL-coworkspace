@@ -16,7 +16,8 @@
     "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js"
   },
   "dependencies": {
-    "fastify": "^5.12.8"
+    "fastify": "^5.12.8",
+    "nodemailer": "^10.6.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
