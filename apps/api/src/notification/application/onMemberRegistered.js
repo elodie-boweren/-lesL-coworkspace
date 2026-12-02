@@ -1,45 +1,30 @@
-const { newMemberPendingEmail } = require('./mailTemplates');
+const { emailVerificationEmail } = require('./mailTemplates');
 
 /**
- * Handles MemberRegistered → email admin(s) that a profile awaits approval.
+ * MemberRegistered → verification link to the new member.
  *
  * @param {object} deps
  * @param {import('../domain/emailSender').EmailSender} deps.emailSender
- * @param {() => string[]} deps.getAdminEmails
  */
-function createOnMemberRegistered({ emailSender, getAdminEmails }) {
+function createOnMemberRegistered({ emailSender }) {
   /**
-   * @param {{ email: string, memberName?: string }} event
+   * @param {{ email: string, memberName?: string, verificationUrl: string }} event
    */
   return async function onMemberRegistered(event) {
-    const admins = getAdminEmails();
-    if (!admins.length) {
-      throw new Error('No admin recipients configured (set ADMIN_EMAILS in .env, comma-separated)');
+    if (!event.verificationUrl) {
+      throw new Error('MemberRegistered event missing verificationUrl');
     }
 
-    const mail = newMemberPendingEmail({
-      to: admins,
-      memberEmail: event.email,
+    const mail = emailVerificationEmail({
+      to: event.email,
       memberName: event.memberName,
+      verificationUrl: event.verificationUrl,
     });
 
     await emailSender.send(mail);
   };
 }
 
-/**
- * @param {NodeJS.ProcessEnv} [env]
- * @returns {string[]}
- */
-function adminEmailsFromEnv(env = process.env) {
-  const raw = env.ADMIN_EMAILS || '';
-  return raw
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
 module.exports = {
   createOnMemberRegistered,
-  adminEmailsFromEnv,
 };

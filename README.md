@@ -128,13 +128,18 @@ curl -X POST http://localhost:3000/dev/emails/test \
   -H 'content-type: application/json' \
   -d '{"to":"test@cowork.local"}'
 
-# DoD path: MemberRegistered → handler → email admin(s)
+# MemberRegistered → verification email to the member
 curl -X POST http://localhost:3000/dev/emails/member-registered \
+  -H 'content-type: application/json' \
+  -d '{"email":"newbie@cowork.local","firstName":"Ada","lastName":"Lovelace","verificationUrl":"https://cowork.local/verify?token=dev"}'
+
+# MemberEmailVerified → NEW_MEMBER_PENDING to admin(s)
+curl -X POST http://localhost:3000/dev/emails/member-email-verified \
   -H 'content-type: application/json' \
   -d '{"email":"newbie@cowork.local","firstName":"Ada","lastName":"Lovelace"}'
 ```
 
-Open <http://localhost:8025> — both messages should appear (admin mail for the second).  
+Open <http://localhost:8025> — member verify mail, then admin pending mail.  
 Routes disabled when `NODE_ENV=production`.
 
 To run without watch mode (closer to production): `npm start`. In that case, environment variables must be provided by the shell.

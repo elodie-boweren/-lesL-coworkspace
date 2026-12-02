@@ -21,11 +21,19 @@ enum MemberRole {
 }
 
 enum AccountStatus {
+  PENDING_EMAIL_VERIFICATION
   PENDING_APPROVAL
   ACTIVE
   INACTIVE
 
   @@map("account_status")
+}
+
+enum AuthTokenPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+
+  @@map("auth_token_purpose")
 }
 
 enum SpaceType {
@@ -50,16 +58,22 @@ enum EventVisibility {
 }
 
 enum RecurrenceFrequency {
+  DAILY
   WEEKLY
+  MONTHLY
 
   @@map("recurrence_frequency")
 }
 
 enum NotificationType {
+  EMAIL_VERIFICATION
   NEW_MEMBER_PENDING
+  REGISTRATION_APPROVED
+  PASSWORD_RESET
   BOOKING_CONFIRMATION
   BOOKING_REMINDER
   BOOKING_CANCELLATION
+  BOOKING_MODIFICATION
 
   @@map("notification_type")
 }
@@ -71,7 +85,7 @@ model Member {
   email        String        @unique @db.VarChar(320)
   passwordHash String        @map("password_hash")
   role         MemberRole
-  accountStatus AccountStatus @default(PENDING_APPROVAL) @map("account_status")
+  accountStatus AccountStatus @default(PENDING_EMAIL_VERIFICATION) @map("account_status")
   firstName    String?       @map("first_name")
   lastName     String?       @map("last_name")
   phone        String?
@@ -82,9 +96,27 @@ model Member {
   bookings          Booking[]
   recurringBookings RecurringBooking[]
   notificationLogs  NotificationLog[]
+  authTokens        AuthToken[]
 
   @@index([accountStatus], map: "members_status_idx")
   @@map("members")
+}
+
+/// Single-use expiring tokens (email verify + password reset) — DOMAIN ID-04
+model AuthToken {
+  id        String           @id @default(uuid()) @db.Uuid
+  memberId  String           @map("member_id") @db.Uuid
+  purpose   AuthTokenPurpose
+  tokenHash String           @map("token_hash")
+  expiresAt DateTime         @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime?        @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash], map: "auth_tokens_hash_idx")
+  @@index([memberId, purpose], map: "auth_tokens_member_purpose_idx")
+  @@map("auth_tokens")
 }
 
 // ─── Catalog ────────────────────────────────────────────────────────────────
@@ -95,27 +127,36 @@ model Space {
   spaceType    SpaceType @map("space_type")
   capacity     Int
   isArchived   Boolean   @default(false) @map("is_archived")
-  floorPlanKey String?   @map("floor_plan_key")
-  posX         Float?    @map("pos_x")
-  posY         Float?    @map("pos_y")
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  equipment         SpaceEquipment[]
+  spaceEquipment    SpaceEquipment[]
   bookings          Booking[]
   recurringBookings RecurringBooking[]
 
   @@map("spaces")
 }
 
-/// Open list of equipment labels (VARCHAR, not an enum) — MLD §3 space_equipment
+/// Catalog entity — admin-managed types (projector, screen, …)
+model Equipment {
+  id        String   @id @default(uuid()) @db.Uuid
+  label     String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  spaces SpaceEquipment[]
+
+  @@map("equipment")
+}
+
+/// N–N link Space ↔ Equipment
 model SpaceEquipment {
-  spaceId   String @map("space_id") @db.Uuid
-  equipment String
+  spaceId     String @map("space_id") @db.Uuid
+  equipmentId String @map("equipment_id") @db.Uuid
 
-  space Space @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  space     Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
 
-  @@id([spaceId, equipment])
+  @@id([spaceId, equipmentId])
   @@map("space_equipment")
 }
 
@@ -132,7 +173,6 @@ model RecurringBooking {
   startDate     DateTime            @map("start_date") @db.Date
   endDate       DateTime            @map("end_date") @db.Date
   visibility    EventVisibility     @default(PUBLIC)
-  attendeeCount Int                 @default(1) @map("attendee_count")
   title         String?
   createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -151,7 +191,6 @@ model Booking {
   endsAt             DateTime        @map("ends_at") @db.Timestamptz(3)
   status             BookingStatus
   visibility         EventVisibility @default(PUBLIC)
-  attendeeCount      Int             @default(1) @map("attendee_count")
   title              String?
   recurringBookingId String?         @map("recurring_booking_id") @db.Uuid
   createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
