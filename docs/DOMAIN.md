@@ -27,7 +27,7 @@ causes **double-bookings**. The core value of the product is:
 |---|---|---|---|---|
 | 1 | **Booking** (`booking`) | **Core** | Book, reschedule, cancel, recurring bookings, availability, history | Full DDD (aggregates, value objects, policies, events) |
 | 2 | **Identity & Access** (`identity`) | Supporting | Registration, email verification, manual approval, login, password reset, profile, roles, account deletion | Light DDD (entity + value objects) |
-| 3 | **Space Catalog** (`catalog`) | Supporting | Spaces (desks, meeting rooms), equipment, capacity, floor plan position | CRUD (thin domain) |
+| 3 | **Space Catalog** (`catalog`) | Supporting | Spaces (desks, meeting rooms), equipment, capacity | CRUD (thin domain) |
 | 4 | **Notifications** (`notification`) | Generic | Sends emails in reaction to domain events (confirmation, 24h reminder, cancellation, verification, reset) | Technical, event-driven |
 | 5 | **Reporting** (`reporting`) | Supporting | Admin dashboard: today's bookings, weekly occupancy rate | Read-only (queries, no aggregates) |
 
@@ -73,7 +73,7 @@ Relationships:
 |---|---|
 | Global search (spaces, bookings) | Presentation layer calling `catalog` + `booking` queries |
 | PDF export of my bookings | `booking` (query) + infrastructure PDF adapter |
-| Floor plan with current status colors | `catalog` (positions) + `booking` (current occupancy) |
+| Space availability cards (desks / rooms) | `catalog` + `booking` (current occupancy) |
 | Responsive mobile | Frontend only |
 
 ---
@@ -84,7 +84,7 @@ Relationships:
 
 **Aggregate: `Booking`** (root)
 - `id`, `memberId`, `spaceId`, `timeSlot: TimeSlot`, `status: BookingStatus`,
-  `visibility: EventVisibility`, `attendeeCount`, `title?`, `seriesId?`
+  `visibility: EventVisibility`, `title?`, `recurringBookingId?`
 
 **Aggregate: `RecurringBooking`** (root)
 - `id`, `memberId`, `spaceId`, `recurrenceRule: RecurrenceRule`, `timeRange`,
@@ -107,7 +107,7 @@ does not overlap any active booking of the same space.
 | BK-02 | A time slot cannot start in the past. |
 | BK-03 | **Two active bookings of the same space cannot overlap.** (core rule) |
 | BK-04 | Only an **active** member can book. |
-| BK-05 | A desk holds 1 person; a meeting room booking cannot exceed the room's capacity. |
+| BK-05 | One member books the whole space; other attendees are not modelled. Desk capacity is always 1 on `Space`. |
 | BK-06 | Only the owner (or an admin) can reschedule or cancel a booking. |
 | BK-07 | A booking that has already started cannot be rescheduled or cancelled. |
 | BK-08 | Rescheduling re-checks BK-01 to BK-05, ignoring the booking itself. |
@@ -156,17 +156,18 @@ register ──► PENDING_EMAIL_VERIFICATION ──verifyEmail──► PENDING
 `LogIn`, `RequestPasswordReset`, `ResetPassword`, `UpdateProfile`,
 `DeactivateMember`, `ReactivateMember`, `ListMembers`
 
-**Domain events**: `MemberRegistered`, `RegistrationApproved`,
-`PasswordResetRequested`
+**Domain events**: `MemberRegistered`, `MemberEmailVerified`,
+`RegistrationApproved`, `PasswordResetRequested`
 
 ### 3.3 Space Catalog
 
 **Entity**: `Space` (root). Holds `name`, `spaceType`, `capacity`,
-`equipment[]`, `floorPlanPosition`, `isArchived`.
+`isArchived`, and links to `Equipment` via `SpaceEquipment`.
 
-**Value objects**: `SpaceType` (`DESK`, `MEETING_ROOM`), `Capacity`,
-`Equipment` (`PROJECTOR`, `SCREEN`, `WHITEBOARD`, `VIDEO_CONFERENCE`…),
-`FloorPlanPosition`
+**Entity**: `Equipment`. Holds `label` (unique). Admin-managed catalog
+(projector, screen, whiteboard, video conference, …).
+
+**Value objects**: `SpaceType` (`DESK`, `MEETING_ROOM`), `Capacity`
 
 | ID | Rule |
 |---|---|
@@ -175,7 +176,8 @@ register ──► PENDING_EMAIL_VERIFICATION ──verifyEmail──► PENDING
 | SC-03 | A space with future bookings is archived, not deleted. |
 
 **Use cases**: `CreateSpace`, `UpdateSpace`, `ArchiveSpace`, `ListSpaces`,
-`GetSpaceDetails`, `GetFloorPlan`
+`GetSpaceDetails`, `CreateEquipment`, `ListEquipment`, `AttachEquipmentToSpace`,
+`DetachEquipmentFromSpace`
 
 ### 3.4 Notifications
 
@@ -183,8 +185,9 @@ Listens to domain events and sends emails (texts in **French**).
 
 | Trigger | Notification |
 |---|---|
-| `MemberRegistered` | Email verification link |
-| `RegistrationApproved` | Account approved |
+| `MemberRegistered` | Email verification link **to the member** |
+| `MemberEmailVerified` | New member pending approval **to admins** |
+| `RegistrationApproved` | Account approved **to the member** |
 | `PasswordResetRequested` | Password reset link |
 | `BookingConfirmed` | Booking confirmation |
 | `BookingRescheduled` | Booking update |
@@ -221,9 +224,9 @@ Read-only queries, no aggregates.
 | Type d'espace | `SpaceType` | Value object | catalog | `DESK` or `MEETING_ROOM`. |
 | Poste de travail (open space) | `Desk` (`SpaceType.DESK`) | Value | catalog | Individual seat in the open space. |
 | Salle de réunion | `MeetingRoom` (`SpaceType.MEETING_ROOM`) | Value | catalog | Closed room for several people. |
-| Équipement | `Equipment` | Value object | catalog | Projector, screen, whiteboard… |
-| Capacité / nombre de places | `Capacity` | Value object | catalog | Max number of people in a space. |
-| Plan (architecte) | `FloorPlan` / `FloorPlanPosition` | Read model / VO | catalog | Layout of spaces with coordinates. |
+| Équipement | `Equipment` | Entity | catalog | Catalog item (label) attachable to spaces. |
+| Liaison espace–équipement | `SpaceEquipment` | Association | catalog | N–N between `Space` and `Equipment`. |
+| Capacité / nombre de places | `Capacity` / `Space.capacity` | Value object | catalog | Max seats of a space (desk = 1). No headcount on Booking. |
 | Réservation | `Booking` | Entity (aggregate root) | booking | A member's booking of a space for a time slot. |
 | Créneau horaire | `TimeSlot` | Value object | booking | Immutable `[start, end[` interval; knows `overlaps()`. |
 | Chevauchement | `overlaps()` | Method | booking | Two time slots share at least one instant. |
@@ -235,9 +238,8 @@ Read-only queries, no aggregates.
 | Statut de réservation | `BookingStatus` | Value object | booking | `CONFIRMED`, `CANCELLED`. ("Past" is derived from the time slot.) |
 | Réservation récurrente | `RecurringBooking` | Entity (aggregate root) | booking | Series of bookings following a rule. |
 | Règle de récurrence | `RecurrenceRule` | Value object | booking | E.g. "every Tuesday morning" (weekly, day, time range). |
-| Occurrence | `occurrence` (`Booking` with `seriesId`) | — | booking | One booking generated by a recurring booking. |
+| Occurrence | `occurrence` (`Booking` with `recurringBookingId`) | — | booking | One booking generated by a recurring booking. |
 | Événement privé / public | `EventVisibility` (`PRIVATE` / `PUBLIC`) | Value object | booking | Whether other members can see the title/details. |
-| Nombre de participants | `attendeeCount` | Attribute | booking | Must be ≤ space capacity. |
 | Historique des réservations | `BookingHistory` / `GetBookingHistory` | Query | booking | Member's past bookings. |
 | Calendrier hebdomadaire | `WeeklyAvailability` | Query / read model | booking | Free/booked slots per space for a week. |
 | Réservation confirmée (événement) | `BookingConfirmed` | Domain event | booking | Emitted after a successful booking. |

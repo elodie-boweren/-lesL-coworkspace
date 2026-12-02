@@ -86,7 +86,21 @@ docker compose down -v           # remove containers AND wipe the database volum
 
 ---
 
-## 3. Run the API in development
+## 3. Database (Prisma)
+
+Schema: [`apps/api/prisma/schema.prisma`](apps/api/prisma/schema.prisma) (from MLD).  
+With Postgres up (`docker compose up -d`):
+
+```bash
+cd apps/api
+npm run prisma:generate   # generate client
+npm run prisma:deploy     # apply migrations (CI / Docker entrypoint)
+# npm run prisma:migrate  # create new migrations during development
+```
+
+---
+
+## 4. Run the API in development
 
 ```bash
 cd apps/api
@@ -114,13 +128,18 @@ curl -X POST http://localhost:3000/dev/emails/test \
   -H 'content-type: application/json' \
   -d '{"to":"test@cowork.local"}'
 
-# DoD path: MemberRegistered → handler → email admin(s)
+# MemberRegistered → verification email to the member
 curl -X POST http://localhost:3000/dev/emails/member-registered \
+  -H 'content-type: application/json' \
+  -d '{"email":"newbie@cowork.local","firstName":"Ada","lastName":"Lovelace","verificationUrl":"https://cowork.local/verify?token=dev"}'
+
+# MemberEmailVerified → NEW_MEMBER_PENDING to admin(s)
+curl -X POST http://localhost:3000/dev/emails/member-email-verified \
   -H 'content-type: application/json' \
   -d '{"email":"newbie@cowork.local","firstName":"Ada","lastName":"Lovelace"}'
 ```
 
-Open <http://localhost:8025> — both messages should appear (admin mail for the second).  
+Open <http://localhost:8025> — member verify mail, then admin pending mail.  
 Routes disabled when `NODE_ENV=production`.
 
 To run without watch mode (closer to production): `npm start`. In that case, environment variables must be provided by the shell.
@@ -139,7 +158,7 @@ npm run dev
 
 ---
 
-## 4. Tests
+## 5. Tests
 
 ```bash
 cd apps/api   # or apps/web
@@ -155,7 +174,7 @@ In `apps/web`, `npm run test:watch` re-runs tests on every change.
 
 ---
 
-## 5. Lint & formatting
+## 6. Lint & formatting
 
 Same commands in `apps/api` and `apps/web`:
 
@@ -177,7 +196,7 @@ npm run build
 
 ---
 
-## 6. Commits & contribution workflow
+## 7. Commits & contribution workflow
 
 Commit messages must follow **[Conventional Commits](https://www.conventionalcommits.org/)** — a git hook (husky + commitlint) rejects the commit otherwise.
 
