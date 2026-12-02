@@ -1,0 +1,183 @@
+// CoWork'Space — Prisma schema
+// Source of truth for tables: docs/mld.md (branch docs/mcd-mld-and-guides)
+// Glossary / rules: docs/DOMAIN.md
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums (MLD §1) ─────────────────────────────────────────────────────────
+
+enum MemberRole {
+  MEMBER
+  ADMIN
+
+  @@map("member_role")
+}
+
+enum AccountStatus {
+  PENDING_APPROVAL
+  ACTIVE
+  INACTIVE
+
+  @@map("account_status")
+}
+
+enum SpaceType {
+  DESK
+  MEETING_ROOM
+
+  @@map("space_type")
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+
+  @@map("booking_status")
+}
+
+enum EventVisibility {
+  PRIVATE
+  PUBLIC
+
+  @@map("event_visibility")
+}
+
+enum RecurrenceFrequency {
+  WEEKLY
+
+  @@map("recurrence_frequency")
+}
+
+enum NotificationType {
+  NEW_MEMBER_PENDING
+  BOOKING_CONFIRMATION
+  BOOKING_REMINDER
+  BOOKING_CANCELLATION
+
+  @@map("notification_type")
+}
+
+// ─── Identity ───────────────────────────────────────────────────────────────
+
+model Member {
+  id           String        @id @default(uuid()) @db.Uuid
+  email        String        @unique @db.VarChar(320)
+  passwordHash String        @map("password_hash")
+  role         MemberRole
+  accountStatus AccountStatus @default(PENDING_APPROVAL) @map("account_status")
+  firstName    String?       @map("first_name")
+  lastName     String?       @map("last_name")
+  phone        String?
+  photoUrl     String?       @map("photo_url")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  bookings          Booking[]
+  recurringBookings RecurringBooking[]
+  notificationLogs  NotificationLog[]
+
+  @@index([accountStatus], map: "members_status_idx")
+  @@map("members")
+}
+
+// ─── Catalog ────────────────────────────────────────────────────────────────
+
+model Space {
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String
+  spaceType    SpaceType @map("space_type")
+  capacity     Int
+  isArchived   Boolean   @default(false) @map("is_archived")
+  floorPlanKey String?   @map("floor_plan_key")
+  posX         Float?    @map("pos_x")
+  posY         Float?    @map("pos_y")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  equipment         SpaceEquipment[]
+  bookings          Booking[]
+  recurringBookings RecurringBooking[]
+
+  @@map("spaces")
+}
+
+/// Open list of equipment labels (VARCHAR, not an enum) — MLD §3 space_equipment
+model SpaceEquipment {
+  spaceId   String @map("space_id") @db.Uuid
+  equipment String
+
+  space Space @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+
+  @@id([spaceId, equipment])
+  @@map("space_equipment")
+}
+
+// ─── Booking (core) ─────────────────────────────────────────────────────────
+
+model RecurringBooking {
+  id            String              @id @default(uuid()) @db.Uuid
+  memberId      String              @map("member_id") @db.Uuid
+  spaceId       String              @map("space_id") @db.Uuid
+  frequency     RecurrenceFrequency
+  weekday       Int?
+  slotStart     DateTime            @map("slot_start") @db.Time(0)
+  slotEnd       DateTime            @map("slot_end") @db.Time(0)
+  startDate     DateTime            @map("start_date") @db.Date
+  endDate       DateTime            @map("end_date") @db.Date
+  visibility    EventVisibility     @default(PUBLIC)
+  attendeeCount Int                 @default(1) @map("attendee_count")
+  title         String?
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  member   Member    @relation(fields: [memberId], references: [id])
+  space    Space     @relation(fields: [spaceId], references: [id])
+  bookings Booking[]
+
+  @@map("recurring_bookings")
+}
+
+model Booking {
+  id                 String          @id @default(uuid()) @db.Uuid
+  memberId           String          @map("member_id") @db.Uuid
+  spaceId            String          @map("space_id") @db.Uuid
+  startsAt           DateTime        @map("starts_at") @db.Timestamptz(3)
+  endsAt             DateTime        @map("ends_at") @db.Timestamptz(3)
+  status             BookingStatus
+  visibility         EventVisibility @default(PUBLIC)
+  attendeeCount      Int             @default(1) @map("attendee_count")
+  title              String?
+  recurringBookingId String?         @map("recurring_booking_id") @db.Uuid
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  member             Member             @relation(fields: [memberId], references: [id])
+  space              Space              @relation(fields: [spaceId], references: [id])
+  recurringBooking   RecurringBooking?  @relation(fields: [recurringBookingId], references: [id])
+  notificationLogs   NotificationLog[]
+
+  @@index([memberId, startsAt], map: "bookings_member_starts_idx")
+  @@index([spaceId, startsAt], map: "bookings_space_starts_idx")
+  @@map("bookings")
+}
+
+// ─── Notifications (optional log) ───────────────────────────────────────────
+
+model NotificationLog {
+  id        String           @id @default(uuid()) @db.Uuid
+  memberId  String           @map("member_id") @db.Uuid
+  bookingId String?          @map("booking_id") @db.Uuid
+  type      NotificationType
+  sentAt    DateTime         @map("sent_at") @db.Timestamptz(3)
+
+  member  Member   @relation(fields: [memberId], references: [id])
+  booking Booking? @relation(fields: [bookingId], references: [id])
+
+  @@map("notification_logs")
+}

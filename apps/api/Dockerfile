@@ -15,11 +15,10 @@ ENV NODE_ENV=production
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json package-lock.json ./
+COPY prisma ./prisma
 COPY src ./src
 COPY docker-entrypoint.sh ./docker-entrypoint.sh
-# When Prisma is added, include schema + migrations in the image:
-# COPY prisma ./prisma
-# RUN npx prisma generate
+RUN npx prisma generate
 
 RUN chmod +x ./docker-entrypoint.sh
 
