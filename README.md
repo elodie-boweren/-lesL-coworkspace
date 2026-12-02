@@ -215,7 +215,7 @@ See [`docs/ci-cd.md`](docs/ci-cd.md) for branch naming, protection rules and CI 
 ## Docker images (production-style)
 
 ```bash
-# API — entrypoint runs `prisma migrate deploy` when prisma/ is present, then starts the server
+# API — image runs `prisma generate` at build; entrypoint runs `prisma migrate deploy` then starts the server
 docker build -t cowork-api ./apps/api
 
 # Web (frontend) — Vite build served by nginx

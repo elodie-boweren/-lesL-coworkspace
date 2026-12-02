@@ -2,7 +2,7 @@
 # Build: docker build -t cowork-api ./apps/api
 # Run:   docker run --rm -p 3000:3000 --env-file .env cowork-api
 #
-# At container start: `prisma migrate deploy` (when prisma/ exists) then `node src/server.js`.
+# Build: COPY prisma + `prisma generate`. Start: `prisma migrate deploy` then `node src/server.js`.
 
 FROM node:26-alpine AS deps
 WORKDIR /app
