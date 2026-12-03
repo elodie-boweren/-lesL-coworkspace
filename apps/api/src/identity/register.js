@@ -1,0 +1,56 @@
+require('./infrastructure/prismaAuthTokenRepository');
+
+const fastifyJwt = require('@fastify/jwt');
+const { prisma } = require('../shared/prisma');
+const { createPrismaMemberRepository } = require('./infrastructure/prismaMemberRepository');
+const { createPrismaAuthTokenRepository } = require('./infrastructure/prismaAuthTokenRepository');
+const { createArgon2PasswordHasher } = require('./infrastructure/argon2PasswordHasher');
+const { createCryptoTokenGenerator } = require('./infrastructure/cryptoTokenGenerator');
+const { createRegisterMember } = require('./application/registerMember');
+const { createVerifyEmail } = require('./application/verifyEmail');
+const { createLogIn } = require('./application/logIn');
+
+function registerIdentity(app, { eventBus, ...overrides } = {}) {
+  const memberRepository = overrides.memberRepository ?? createPrismaMemberRepository(prisma);
+  const authTokenRepository =
+    overrides.authTokenRepository ?? createPrismaAuthTokenRepository(prisma);
+  const passwordHasher = overrides.passwordHasher ?? createArgon2PasswordHasher();
+  const tokenGenerator = createCryptoTokenGenerator();
+  const jwtSecret =
+    overrides.jwtSecret ??
+    process.env.JWT_SECRET ??
+    (process.env.NODE_ENV === 'test' ? 'test-only-secret' : undefined);
+
+  app.register(fastifyJwt, {
+    secret: jwtSecret,
+    sign: { expiresIn: process.env.JWT_EXPIRES_IN || '1h' },
+  });
+
+  app.decorate('authenticate', async (request, reply) => {
+    try {
+      await request.jwtVerify();
+    } catch {
+      return reply.code(401).send({ code: 'UNAUTHORIZED', message: 'Authentification requise.' });
+    }
+  });
+
+  const deps = {
+    memberRepository,
+    authTokenRepository,
+    passwordHasher,
+    tokenGenerator,
+    eventBus,
+    logger: app.log,
+  };
+  app.decorate('identity', {
+    registerMember: createRegisterMember({
+      ...deps,
+      webAppUrl: process.env.WEB_APP_URL || 'http://localhost:5173',
+      verificationTtlMs: Number(process.env.EMAIL_VERIFICATION_TTL_HOURS || 24) * 3600_000,
+    }),
+    verifyEmail: createVerifyEmail(deps),
+    logIn: createLogIn(deps),
+  });
+}
+
+module.exports = { registerIdentity };

@@ -1,0 +1,39 @@
+const { ZodError } = require('zod');
+const { DomainError } = require('../domainError');
+
+const STATUS_BY_CODE = {
+  INVALID_EMAIL: 400,
+  INVALID_TOKEN: 400,
+  EMAIL_ALREADY_VERIFIED: 409,
+  EMAIL_ALREADY_USED: 409,
+  INVALID_CREDENTIALS: 401,
+  ACCOUNT_NOT_ACTIVE: 403,
+};
+
+function errorHandler(error, request, reply) {
+  if (error instanceof ZodError) {
+    return reply.code(400).send({
+      code: 'VALIDATION_ERROR',
+      message: 'Certains champs sont invalides.',
+      details: error.issues.map((i) => ({ field: i.path.join('.'), message: i.message })),
+    });
+  }
+  if (error instanceof DomainError) {
+    return reply.code(STATUS_BY_CODE[error.code] ?? 422).send({
+      code: error.code,
+      message: error.message,
+      details: error.details,
+    });
+  }
+  if (error.statusCode && error.statusCode < 500) {
+    return reply
+      .code(error.statusCode)
+      .send({ code: error.code ?? 'BAD_REQUEST', message: error.message });
+  }
+  request.log.error(error);
+  return reply
+    .code(500)
+    .send({ code: 'INTERNAL_ERROR', message: 'Une erreur inattendue est survenue.' });
+}
+
+module.exports = { errorHandler };
