@@ -2,8 +2,6 @@
 
 Business view of who does what with the system. Not technical design (no API routes, no React components).
 
-Bounded contexts and glossary: [DOMAIN.md](./DOMAIN.md). Data model: [mcd.md](./mcd.md) / [mld.md](./mld.md).
-
 **Actors**
 
 | Actor (FR) | Actor (EN) | Role |
@@ -28,9 +26,10 @@ flowchart LR
   Member -->|Register| App
   Member -->|Log in| App
   Member -->|Book a space| App
-  Member -->|View floor plan| App
+  Member -->|View spaces| App
   Member -->|Manage profile| App
   Member -->|Cancel or edit booking| App
+  Member --->|Delete account| App
 
   Admin -->|Approve registration| App
   Admin -->|Activate / deactivate member| App
@@ -38,8 +37,7 @@ flowchart LR
   Admin -->|View dashboard| App
 
   System -->|Send 24h reminder| App
-  App -->|Notify admin on registration| Email
-  App -->|Booking emails| Email
+  App -->|Send email| Email
 ```
 
 ---
@@ -52,13 +50,17 @@ flowchart LR
   App[CoWork'Space]
 
   Member --> UC1[Register]
-  Member --> UC2[Log in]
-  Member --> UC3[View floor plan]
-  Member --> UC4[Book a desk or room]
-  Member --> UC5[Create recurring booking]
-  Member --> UC6[Edit or cancel booking]
-  Member --> UC7[View my bookings]
-  Member --> UC8[Update profile]
+  Member --> UC2[Confirm email]
+  Member --> UC3[Receive registration validation email]
+  Member --> UC4[Log in]
+  Member --> UC5[Reset password]
+  Member --> UC6[View spaces]
+  Member --> UC7[Book a desk or room]
+  Member --> UC8[Create recurring booking]
+  Member --> UC9[Edit or cancel booking]
+  Member --> UC10[View my bookings]
+  Member --> UC11[Update profile]
+  Member --> UC12[Delete account]
 
   UC1 -.-> App
   UC2 -.-> App
@@ -68,18 +70,26 @@ flowchart LR
   UC6 -.-> App
   UC7 -.-> App
   UC8 -.-> App
+  UC9 -.-> App
+  UC10 -.-> App
+  UC11 -.-> App
+  UC12 -.-> App
 ```
 
 | Use case | Goal | Preconditions | Notes |
 |---|---|---|---|
-| Register | Create an account | — | Status `PENDING_APPROVAL` ; **admins** are emailed |
-| Log in | Open a session | Account `ACTIVE` | No email self-verification |
-| View floor plan | See desks / rooms layout | Logged in | |
-| Book a desk or room | Lock a time slot | Active member ; space exists | Conflict → error ; confirmation email |
-| Create recurring booking | Repeat a slot | Same as book | Conflicting occurrence → warning, no booking |
-| Edit or cancel booking | Change or free a slot | Owns the booking ; ≥ 1 h before start | Cancellation email |
+| Register | Create an account | — | Often stays `pending` until admin approval |
+| Confirm email | Prove email ownership | Registration started | Token link |
+| Receive registration validation email | Account approved | Registration approved by admin | |
+| Log in | Open a session | Account active | |
+| Reset password | Recover access | Valid email | |
+| View spaces | See desks / rooms (cards) and availability | Logged in | |
+| Book a desk or room | Lock a time slot | Active member ; space exists | Conflict → error |
+| Create recurring booking | Repeat a slot | Same as book | Team rule if one occurrence conflicts |
+| Edit or cancel booking | Change or free a slot | Owns the booking ; within allowed window | Triggers cancellation email |
 | View my bookings | See history / upcoming | Logged in | |
 | Update profile | Change personal data | Logged in | Photo = optional bonus |
+| Delete account | Remove all personal info | Logged in | Account archived for set amount of time before permanent deletion (RGPD)
 
 ---
 
@@ -109,9 +119,9 @@ flowchart LR
 
 | Use case | Goal | Notes |
 |---|---|---|
-| Approve registration | Turn `PENDING_APPROVAL` into `ACTIVE` | Manual validation (no member email verify) |
+| Approve registration | Turn pending account into active member | Manual validation |
 | Activate / deactivate member | Grant or revoke booking rights | |
-| List members | Browse accounts | Incl. pending registrations |
+| List members | Browse accounts | |
 | Create / edit / delete space | Maintain desk / room catalog | Incl. capacity, type |
 | Manage equipment | Attach gear to spaces | |
 | View dashboard | See today’s bookings + weekly occupancy | |
@@ -119,9 +129,7 @@ flowchart LR
 
 ---
 
-## 4. System (automated) — emails
-
-MVP emails only:
+## 4. System (automated)
 
 ```mermaid
 flowchart LR
@@ -129,25 +137,34 @@ flowchart LR
   App[CoWork'Space]
   Email((Email system))
 
-  App -->|MemberRegistered| N0[Email admins — new pending member]
-  App -->|BookingConfirmed| N1[Email member — confirmation]
-  System -->|Cron ~24h before| N2[Email member — reminder]
-  App -->|BookingCancelled| N3[Email member — cancellation]
+  System -->|Every tick / cron| R1[Send 24h booking reminder]
+  App -->|On booking created| R2[Send confirmation email]
+  App -->|On booking cancelled| R3[Send cancellation email]
+  App -->|On booking modification| R4[Send modification validation or rejection email]
+  App -->|On registration| R5[Send email verification to member]
+  App -->|On email verified| R5b[Notify admins — pending approval]
+  App -->|On registration validation by admin| R6[Send confirmation of registration email]
+  App -->|On password reset| R7[Send reset link]
 
-  N0 --> Email
-  N1 --> Email
-  N2 --> Email
-  N3 --> Email
+  R1 --> Email
+  R2 --> Email
+  R3 --> Email
+  R4 --> Email
+  R5 --> Email
+  R6 --> Email
+  R7 --> Email
 ```
 
-| Use case | Trigger | Recipient |
+| Use case | Trigger | Actor |
 |---|---|---|
-| Notify admins of new registration | `MemberRegistered` | Admin(s) |
-| Send confirmation email | Booking created | Member |
-| Send 24h reminder | Cron (~24h before start) | Member |
-| Send cancellation email | Booking cancelled | Member |
-
-**Not in MVP:** member email verification, “account approved” mail, password-reset mail, reschedule mail.
+| Send confirmation email | Booking created | System via app |
+| Send cancellation email | Booking cancelled | System via app |
+| Send modification email | Booking unchanged or changed | System via app |
+| Send 24h reminder | Cron (~24h before start) | System |
+| Send email verification | Registration (`MemberRegistered`) | System via app |
+| Notify admins new member pending | Email verified (`MemberEmailVerified`) | System via app |
+| Send registration validation email | Registration validation | System via app | 
+| Send reset link | Password reset requested | System via app |
 
 ---
 
@@ -155,32 +172,33 @@ flowchart LR
 
 | Use cases (group) | Bounded context |
 |---|---|
-| Register, log in, profile, approve / activate member | Identity & Access |
-| Floor plan, CRUD spaces, equipment | Space Catalog |
+| Register, log in, reset password, profile, approve / activate member, delete account | Identity & Access |
+| List / CRUD spaces, equipment | Space Catalog |
 | Book, recur, edit, cancel, my bookings, conflicts | Booking (core) |
-| Admin notify + booking confirmation / reminder / cancellation | Notifications |
-| Dashboard, occupancy, export PDF | Reporting (Pilotage) |
+| All email / reminder flows | Notifications |
+| Dashboard, occupancy, export PDF, admin member lists (orchestration) | Operations (Pilotage) |
 
 ---
 
 ## 6. Critical scenarios (short)
 
-### Register + admin approval
-
-1. Visitor registers → `PENDING_APPROVAL`  
-2. Admins receive a notification email  
-3. Admin approves → `ACTIVE`  
-4. Member can log in and book  
-
 ### Book a space (happy path)
 
-1. Active member chooses desk or room  
-2. Picks date / time slot  
-3. System checks conflicts  
-4. Booking is created  
-5. Confirmation email is sent to the member  
+1. Active member chooses desk or room
+2. Picks date / time slot
+3. System checks conflicts
+4. Booking is created
+5. Confirmation email is sent
 
 **Alt.** Slot taken → error, no booking.
+
+### Approve registration
+
+1. Admin opens pending members
+2. Approves one account
+3. Member status becomes `active`
+4. Member receives automated email
+5. Member can log in and book
 
 ---
 
@@ -188,5 +206,4 @@ flowchart LR
 
 - Payments / subscriptions  
 - Multi-site coworking  
-- Chat / messaging between members  
-- Member email self-verification / password-reset emails  
+- Chat / messaging between members
