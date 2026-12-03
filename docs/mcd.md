@@ -1,69 +1,76 @@
 # MCD — Modèle Conceptuel de Données
 
-Vue **métier** des données CoWork'Space (pas de types SQL).  
-Aligné sur [`DOMAIN.md`](./DOMAIN.md) et [`use-cases.md`](./use-cases.md).
+Vue **métier** des données CoWork'Space : entités abstraites et logique métier,  
+pas encore de tables SQL. Aligné sur [`DOMAIN.md`](./DOMAIN.md) et [`use-cases.md`](./use-cases.md).
 
-Le MLD (tables PostgreSQL) est dans [`mld.md`](./mld.md).
+Le MLD (entités logiques, PK → FK) est dans [`mld.md`](./mld.md).  
+Le MPD (tables PostgreSQL) est dans [`mpd.md`](./mpd.md).
 
 ---
 
-## 1. Diagramme
+## 1. Conventions
+
+| Règle | Détail |
+|---|---|
+| Cardinalités simples | `0,1` · `1,1` |
+| Cardinalités multiples | `0,n` · `1,n` |
+| Association | Verbe d’action **anglais** entre deux entités |
+| Niveau | Entités abstraites (métier), pas de noms de tables / types SQL |
+| Identifiants | PK abstraites (`member_identifier`, `space_identifier`, …) |
+
+La table de jonction `space_equipment` apparaît au **MLD** seulement ; au MCD, Space ↔ Equipment est une association N–N (`equips`).
+
+---
+
+## 2. Diagramme
+
+Style Merise / Chen (verbe au centre, cardinalités sur chaque côté).
 
 ```mermaid
-erDiagram
-  MEMBER ||--o{ BOOKING : places
-  MEMBER ||--o{ RECURRING_BOOKING : owns
+flowchart TB
+  Member["Member\n———\nmember_identifier\nemail\nrole\naccountStatus\nprofile"]
+  Space["Space\n———\nspace_identifier\nname\nspaceType\ncapacity\nisArchived"]
+  Equipment["Equipment\n———\nequipment_identifier\nlabel"]
+  Booking["Booking\n———\nbooking_identifier\ntimeSlot\nstatus\nvisibility"]
+  RecurringBooking["RecurringBooking\n———\nrecurring_booking_identifier\nfrequency\nweekday\nslotStart\nslotEnd\nstartDate\nendDate\nvisibility\ntitle"]
 
-  SPACE ||--o{ BOOKING : "booked as"
-  SPACE ||--o{ RECURRING_BOOKING : target
-  SPACE ||--o{ SPACE_EQUIPMENT : has
-  EQUIPMENT ||--o{ SPACE_EQUIPMENT : "listed on"
+  places((places))
+  owns((owns))
+  hosts((hosts))
+  targets((targets))
+  generates((generates))
+  equips((equips))
 
-  RECURRING_BOOKING ||--o{ BOOKING : generates
+  Member -->|"0,n"| places
+  places -->|"1,1"| Booking
 
-  MEMBER {
-    string email
-    string role
-    string accountStatus
-    string profile
-  }
-  SPACE {
-    string name
-    string spaceType
-    int capacity
-    bool isArchived
-  }
-  EQUIPMENT {
-    string label
-  }
-  BOOKING {
-    datetime timeSlot
-    string status
-    string visibility
-  }
-  RECURRING_BOOKING {
-    string frequency
-    int weekday
-    time slotStart
-    time slotEnd
-    date startDate
-    date endDate
-    string visibility
-    string title
-  }
+  Member -->|"0,n"| owns
+  owns -->|"1,1"| RecurringBooking
+
+  Space -->|"0,n"| hosts
+  hosts -->|"1,1"| Booking
+
+  Space -->|"0,n"| targets
+  targets -->|"1,1"| RecurringBooking
+
+  RecurringBooking -->|"0,n"| generates
+  generates -->|"0,1"| Booking
+
+  Space -->|"0,n"| equips
+  equips -->|"0,n"| Equipment
 ```
 
 ---
 
-## 2. Entités
+## 3. Entités
 
-| Entité (FR) | Nom EN | Contexte | Description |
-|---|---|---|---|
-| Membre | `Member` | identity | Compte coworking (email, rôle, statut, profil) — vérif email puis approbation admin |
-| Espace | `Space` | catalog | Poste (`DESK`) ou salle (`MEETING_ROOM`) |
-| Équipement | `Equipment` | catalog | Projecteur, écran, tableau, visioconf… |
-| Réservation | `Booking` | booking | Créneau réservé par un membre sur un espace |
-| Réservation récurrente | `RecurringBooking` | booking | Règle qui génère des occurrences `Booking` |
+| Entité (FR) | Nom EN | PK abstraite | Contexte | Description |
+|---|---|---|---|---|
+| Membre | `Member` | `member_identifier` | identity | Compte coworking (email, rôle, statut, profil) — vérif email puis approbation admin |
+| Espace | `Space` | `space_identifier` | catalog | Poste (`DESK`) ou salle (`MEETING_ROOM`) |
+| Équipement | `Equipment` | `equipment_identifier` | catalog | Projecteur, écran, tableau, visioconf… |
+| Réservation | `Booking` | `booking_identifier` | booking | Créneau réservé par un membre sur un espace |
+| Réservation récurrente | `RecurringBooking` | `recurring_booking_identifier` | booking | Règle qui génère des occurrences `Booking` |
 
 **Reporting** et **Notifications** n’ajoutent pas d’entité métier obligatoire au MCD :  
 - Reporting = lectures sur Booking / Space / Member  
@@ -71,22 +78,22 @@ erDiagram
 
 ---
 
-## 3. Relations & cardinalités
+## 4. Relations & cardinalités
 
-| Relation | Cardinalité | Règle |
-|---|---|---|
-| Member → Booking | 1 — N | Un membre place 0..N réservations |
-| Space → Booking | 1 — N | Un espace reçoit 0..N réservations |
-| Member → RecurringBooking | 1 — N | |
-| Space → RecurringBooking | 1 — N | |
-| RecurringBooking → Booking | 1 — N | Chaque occurrence est un `Booking` (`recurringBookingId`) |
-| Space — Equipment | N — N | Via association `SpaceEquipment` |
+| Verbe | Entité A | Card. A | Entité B | Card. B | Règle |
+|---|---|---|---|---|---|
+| `places` | Member | `0,n` | Booking | `1,1` | Un membre place 0..n réservations ; chaque booking a exactement un membre |
+| `owns` | Member | `0,n` | RecurringBooking | `1,1` | Un membre possède 0..n séries ; chaque série a un propriétaire |
+| `hosts` | Space | `0,n` | Booking | `1,1` | Un espace accueille 0..n réservations ; chaque booking cible un espace |
+| `targets` | Space | `0,n` | RecurringBooking | `1,1` | Un espace est la cible de 0..n séries |
+| `generates` | RecurringBooking | `0,n` | Booking | `0,1` | Une série génère 0..n occurrences ; un booking peut être hors série |
+| `equips` | Space | `0,n` | Equipment | `0,n` | Un espace a 0..n équipements ; un équipement équipe 0..n espaces |
 
 ---
 
-## 4. Contraintes métier (rappel)
+## 5. Contraintes métier (rappel)
 
-Issues de [`DOMAIN.md`](./DOMAIN.md) + décisions client (§6) :
+Issues de [`DOMAIN.md`](./DOMAIN.md) + décisions client :
 
 | ID | Contrainte |
 |---|---|
@@ -106,8 +113,9 @@ Issues de [`DOMAIN.md`](./DOMAIN.md) + décisions client (§6) :
 
 ---
 
-## 5. Hors MCD (volontairement)
+## 6. Hors MCD (volontairement)
 
 - JWT de session (infra auth)  
 - Contenu des emails / templates  
 - Paiement, multi-sites  
+- Table de jonction `space_equipment` (MLD)  
