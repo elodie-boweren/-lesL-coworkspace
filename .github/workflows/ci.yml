@@ -7,20 +7,85 @@ on:
     branches: [main]
 
 jobs:
-  ci:
-    name: ci
+  commitlint:
+    name: commitlint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      # Minimal job until apps/api and apps/web exist.
-      # Replace / extend with api + web jobs (lint, test, build) once the monorepo is set up.
-      - name: Verify repository structure
-        run: |
-          test -f .gitignore
-          test -f docs/ci-cd.md
-          echo "CI OK — base structure present."
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Lint last commit
+        if: github.event_name == 'push'
+        run: npx commitlint --last --verbose
+
+      - name: Lint PR commits
+        if: github.event_name == 'pull_request'
+        run: >
+          npx commitlint --from ${{ github.event.pull_request.base.sha }}
+          --to ${{ github.event.pull_request.head.sha }} --verbose
+
+  api:
+    name: api
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: cowork
+          POSTGRES_PASSWORD: cowork
+          POSTGRES_DB: cowork
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cowork -d cowork"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://cowork:cowork@localhost:5432/cowork
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Test
+        run: npm test
 
   web:
     name: web
