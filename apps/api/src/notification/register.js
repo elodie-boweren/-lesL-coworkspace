@@ -9,10 +9,7 @@ const {
   adminEmailsFromEnv,
 } = require('./application/onMemberEmailVerified');
 const { createEventBus } = require('../shared/eventBus');
-const {
-  MEMBER_REGISTERED,
-  MEMBER_EMAIL_VERIFIED,
-} = require('../identity/domain/events');
+const { MEMBER_REGISTERED, MEMBER_EMAIL_VERIFIED } = require('../identity/domain/events');
 
 /**
  * Decorates the Fastify app with `emailSender` + `eventBus`.

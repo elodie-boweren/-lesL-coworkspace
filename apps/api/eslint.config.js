@@ -20,7 +20,7 @@ module.exports = [
     files: ['tests/**/*.js'],
     languageOptions: { globals: { ...globals.jest } },
   },
-    {
+  {
     // Dependency rule: the domain layer stays pure (no framework, no ORM, no infrastructure lib)
     files: ['src/*/domain/**/*.js', 'src/shared/domainError.js'],
     rules: {
