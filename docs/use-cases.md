@@ -26,7 +26,7 @@ flowchart LR
   Member -->|Register| App
   Member -->|Log in| App
   Member -->|Book a space| App
-  Member -->|View floor plan| App
+  Member -->|View spaces| App
   Member -->|Manage profile| App
   Member -->|Cancel or edit booking| App
   Member --->|Delete account| App
@@ -54,7 +54,7 @@ flowchart LR
   Member --> UC3[Receive registration validation email]
   Member --> UC4[Log in]
   Member --> UC5[Reset password]
-  Member --> UC6[View floor plan]
+  Member --> UC6[View spaces]
   Member --> UC7[Book a desk or room]
   Member --> UC8[Create recurring booking]
   Member --> UC9[Edit or cancel booking]
@@ -83,7 +83,7 @@ flowchart LR
 | Receive registration validation email | Account approved | Registration approved by admin | |
 | Log in | Open a session | Account active | |
 | Reset password | Recover access | Valid email | |
-| View floor plan | See desks / rooms layout | Logged in | |
+| View spaces | See desks / rooms (cards) and availability | Logged in | |
 | Book a desk or room | Lock a time slot | Active member ; space exists | Conflict → error |
 | Create recurring booking | Repeat a slot | Same as book | Team rule if one occurrence conflicts |
 | Edit or cancel booking | Change or free a slot | Owns the booking ; within allowed window | Triggers cancellation email |
@@ -141,7 +141,8 @@ flowchart LR
   App -->|On booking created| R2[Send confirmation email]
   App -->|On booking cancelled| R3[Send cancellation email]
   App -->|On booking modification| R4[Send modification validation or rejection email]
-  App -->|On registration| R5[Send email verification]
+  App -->|On registration| R5[Send email verification to member]
+  App -->|On email verified| R5b[Notify admins — pending approval]
   App -->|On registration validation by admin| R6[Send confirmation of registration email]
   App -->|On password reset| R7[Send reset link]
 
@@ -160,7 +161,8 @@ flowchart LR
 | Send cancellation email | Booking cancelled | System via app |
 | Send modification email | Booking unchanged or changed | System via app |
 | Send 24h reminder | Cron (~24h before start) | System |
-| Send email verification | Registration | System via app |
+| Send email verification | Registration (`MemberRegistered`) | System via app |
+| Notify admins new member pending | Email verified (`MemberEmailVerified`) | System via app |
 | Send registration validation email | Registration validation | System via app | 
 | Send reset link | Password reset requested | System via app |
 
@@ -171,7 +173,7 @@ flowchart LR
 | Use cases (group) | Bounded context |
 |---|---|
 | Register, log in, reset password, profile, approve / activate member, delete account | Identity & Access |
-| Floor plan, CRUD spaces, equipment | Space Catalog |
+| List / CRUD spaces, equipment | Space Catalog |
 | Book, recur, edit, cancel, my bookings, conflicts | Booking (core) |
 | All email / reminder flows | Notifications |
 | Dashboard, occupancy, export PDF, admin member lists (orchestration) | Operations (Pilotage) |

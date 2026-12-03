@@ -1,4 +1,9 @@
-const { MEMBER_REGISTERED, memberRegistered } = require('../identity/domain/events');
+const {
+  MEMBER_REGISTERED,
+  MEMBER_EMAIL_VERIFIED,
+  memberRegistered,
+  memberEmailVerified,
+} = require('../../identity/domain/events');
 
 /**
  * Dev-only helpers to verify SMTP / Mailpit wiring.
@@ -29,8 +34,7 @@ async function devEmailRoutes(app) {
   });
 
   /**
-   * Simulates Identity publishing MemberRegistered
-   * → Notifications handler emails ADMIN_EMAILS (visible in Mailpit).
+   * MemberRegistered → verification email to the member.
    */
   app.post('/dev/emails/member-registered', async (request, reply) => {
     const body = request.body && typeof request.body === 'object' ? request.body : {};
@@ -39,6 +43,8 @@ async function devEmailRoutes(app) {
       email: body.email || 'newbie@cowork.local',
       firstName: body.firstName || 'Ada',
       lastName: body.lastName || 'Lovelace',
+      verificationUrl:
+        body.verificationUrl || 'https://cowork.local/verify?token=dev-token',
     });
 
     await app.eventBus.publish(MEMBER_REGISTERED, event);
@@ -46,6 +52,27 @@ async function devEmailRoutes(app) {
     return reply.code(202).send({
       ok: true,
       event: MEMBER_REGISTERED,
+      memberEmail: event.email,
+    });
+  });
+
+  /**
+   * MemberEmailVerified → NEW_MEMBER_PENDING to ADMIN_EMAILS.
+   */
+  app.post('/dev/emails/member-email-verified', async (request, reply) => {
+    const body = request.body && typeof request.body === 'object' ? request.body : {};
+    const event = memberEmailVerified({
+      memberId: body.memberId || 'dev-member-id',
+      email: body.email || 'newbie@cowork.local',
+      firstName: body.firstName || 'Ada',
+      lastName: body.lastName || 'Lovelace',
+    });
+
+    await app.eventBus.publish(MEMBER_EMAIL_VERIFIED, event);
+
+    return reply.code(202).send({
+      ok: true,
+      event: MEMBER_EMAIL_VERIFIED,
       memberEmail: event.email,
     });
   });

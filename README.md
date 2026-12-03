@@ -50,6 +50,9 @@ Then open `.env` and set a password:
 
 - `POSTGRES_PASSWORD` — any local password
 - `DATABASE_URL` — replace `CHANGE_ME` with **the same** password
+- `JWT_SECRET` — long random string used to sign login tokens. Generate one with:
+  `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
+- `ADMIN_EMAILS` — who receives the "new member pending" email (caught by Mailpit locally)
 
 > `.env` is git-ignored. Never commit it.
 
@@ -86,7 +89,26 @@ docker compose down -v           # remove containers AND wipe the database volum
 
 ---
 
-## 3. Run the API in development
+## 3. Database (Prisma)
+
+Schema: [`apps/api/prisma/schema.prisma`](apps/api/prisma/schema.prisma) (from MLD).  
+With Postgres up (`docker compose up -d`):
+
+```bash
+cd apps/api
+npm run prisma:generate   # generate the Prisma client (required: the API won't start without it)
+npm run prisma:deploy     # apply migrations to the local database
+# npm run prisma:migrate  # create new migrations during development
+# npm run prisma:studio   # browse / edit data at http://localhost:5555
+```
+
+> Run `prisma:generate` again after every `npm install` and every change to `schema.prisma`.
+> Run `prisma:deploy` after pulling new migrations.
+> The `prisma:*` scripts load the root `.env`, like `npm run dev`.
+
+---
+
+## 4. Run the API in development
 
 ```bash
 cd apps/api
@@ -114,16 +136,52 @@ curl -X POST http://localhost:3000/dev/emails/test \
   -H 'content-type: application/json' \
   -d '{"to":"test@cowork.local"}'
 
-# DoD path: MemberRegistered → handler → email admin(s)
+# MemberRegistered → verification email to the member
 curl -X POST http://localhost:3000/dev/emails/member-registered \
+  -H 'content-type: application/json' \
+  -d '{"email":"newbie@cowork.local","firstName":"Ada","lastName":"Lovelace","verificationUrl":"https://cowork.local/verify?token=dev"}'
+
+# MemberEmailVerified → NEW_MEMBER_PENDING to admin(s)
+curl -X POST http://localhost:3000/dev/emails/member-email-verified \
   -H 'content-type: application/json' \
   -d '{"email":"newbie@cowork.local","firstName":"Ada","lastName":"Lovelace"}'
 ```
 
-Open <http://localhost:8025> — both messages should appear (admin mail for the second).  
+Open <http://localhost:8025> — member verify mail, then admin pending mail.  
 Routes disabled when `NODE_ENV=production`.
 
 To run without watch mode (closer to production): `npm start`. In that case, environment variables must be provided by the shell.
+
+#### Authentication (Identity)
+
+| Method | Route | Body | Result |
+|---|---|---|---|
+| POST | `/auth/register` | `email`, `password` (8+ chars), `firstName?`, `lastName?` | 201 — verification email sent |
+| POST | `/auth/verify-email` | `token` (from the email link) | 200 — account goes to `PENDING_APPROVAL`, admins notified |
+| POST | `/auth/login` | `email`, `password` | 200 — `{ accessToken }` (JWT), only for `ACTIVE` accounts |
+| GET | `/auth/me` | header `Authorization: Bearer <token>` | 200 — `{ memberId, role }` |
+
+Full flow locally:
+
+```bash
+curl -X POST http://localhost:3000/auth/register \
+  -H 'content-type: application/json' \
+  -d '{"email":"ada@cowork.local","password":"motdepasse123","firstName":"Ada"}'
+# → open http://localhost:8025, copy the token from the link
+
+curl -X POST http://localhost:3000/auth/verify-email \
+  -H 'content-type: application/json' \
+  -d '{"token":"<token>"}'
+```
+
+Admin approval is not implemented yet: to log in, set `accountStatus` to `ACTIVE`
+with `npm run prisma:studio`, then:
+
+```bash
+curl -X POST http://localhost:3000/auth/login \
+  -H 'content-type: application/json' \
+  -d '{"email":"ada@cowork.local","password":"motdepasse123"}'
+```
 
 ### Run the Web app in development
 
@@ -139,7 +197,7 @@ npm run dev
 
 ---
 
-## 4. Tests
+## 5. Tests
 
 ```bash
 cd apps/api   # or apps/web
@@ -155,7 +213,7 @@ In `apps/web`, `npm run test:watch` re-runs tests on every change.
 
 ---
 
-## 5. Lint & formatting
+## 6. Lint & formatting
 
 Same commands in `apps/api` and `apps/web`:
 
@@ -177,7 +235,7 @@ npm run build
 
 ---
 
-## 6. Commits & contribution workflow
+## 7. Commits & contribution workflow
 
 Commit messages must follow **[Conventional Commits](https://www.conventionalcommits.org/)** — a git hook (husky + commitlint) rejects the commit otherwise.
 
@@ -196,7 +254,7 @@ See [`docs/ci-cd.md`](docs/ci-cd.md) for branch naming, protection rules and CI 
 ## Docker images (production-style)
 
 ```bash
-# API — entrypoint runs `prisma migrate deploy` when prisma/ is present, then starts the server
+# API — image runs `prisma generate` at build; entrypoint runs `prisma migrate deploy` then starts the server
 docker build -t cowork-api ./apps/api
 
 # Web (frontend) — Vite build served by nginx
@@ -210,6 +268,17 @@ docker run --rm -p 3000:3000 --env-file .env cowork-api
 docker run --rm -p 8080:80 cowork-web   # http://localhost:8080
 ```
 
+Run the API image against the local Docker services (Postgres + Mailpit must be up).
+Inside a container, `localhost` is the container itself, so point to the host instead:
+
+```bash
+docker build -t cowork-api ./apps/api
+docker run --rm -p 3000:3000 --env-file .env -e DATABASE_URL=postgresql://cowork:<POSTGRES_PASSWORD>@host.docker.internal:5433/cowork -e SMTP_HOST=host.docker.internal cowork-api
+```
+
+The entrypoint applies migrations automatically, then starts the server.
+`/dev/emails/*` routes are disabled in the image (`NODE_ENV=production`).
+
 ---
 
 ## Project structure
@@ -218,12 +287,31 @@ docker run --rm -p 8080:80 cowork-web   # http://localhost:8080
 .
 ├── apps/
 │   ├── api/
-│   │   ├── Dockerfile          # migrate deploy + start
+│   │   ├── Dockerfile          # prisma generate + migrate deploy + start
 │   │   ├── docker-entrypoint.sh
+│   │   ├── prisma/
+│   │   │   ├── schema.prisma   # Database schema (from docs/mld.md)
+│   │   │   └── migrations/     # SQL migrations (applied with prisma:deploy)
 │   │   ├── src/
 │   │   │   ├── app.js          # Fastify app factory (used by server + tests)
 │   │   │   ├── server.js       # Entry point: starts the HTTP server
-│   │   │   └── routes/         # Route plugins (health, ...)
+│   │   │   ├── identity/       # Bounded context: registration, email verification, login (JWT)
+│   │   │   │   ├── domain/         # Member, EmailAddress, Role, AccountStatus, errors, events, ports
+│   │   │   │   ├── application/    # Use cases: RegisterMember, VerifyEmail, LogIn
+│   │   │   │   ├── infrastructure/ # Prisma + in-memory repositories, argon2 hasher, token generator
+│   │   │   │   ├── http/           # Fastify routes (/auth/*) + Zod schemas
+│   │   │   │   └── register.js     # Wires the context into the app
+│   │   │   ├── notification/   # Bounded context: emails sent in reaction to domain events
+│   │   │   │   ├── domain/         # EmailSender port
+│   │   │   │   ├── application/    # Event handlers + French mail templates
+│   │   │   │   ├── infrastructure/ # Nodemailer + in-memory email senders
+│   │   │   │   ├── http/           # Dev-only email routes (/dev/emails/*)
+│   │   │   │   └── register.js     # Subscribes handlers to the event bus
+│   │   │   └── shared/         # Cross-context building blocks
+│   │   │       ├── domainError.js  # Base class for business rule errors
+│   │   │       ├── eventBus.js     # In-process pub/sub for domain events
+│   │   │       ├── prisma.js       # Shared Prisma client
+│   │   │       └── http/           # /health route + global error handler
 │   │   └── tests/              # Jest tests
 │   └── web/
 │       ├── Dockerfile          # Vite build + nginx
@@ -255,3 +343,6 @@ docker run --rm -p 8080:80 cowork-web   # http://localhost:8080
 | Commit rejected by commitlint | Rewrite the message as `type(scope): description` |
 | `npm run dev` can't find `.env` | Make sure `.env` exists at the **repository root**, not in `apps/api` |
 | Wrong Node version errors | Run `nvm use` (Node 26 required) |
+| `Cannot find module '.prisma/client/default'` | Run `npm run prisma:generate` in `apps/api` |
+| `P1012 Environment variable not found: DATABASE_URL` | `.env` must be at the repo root; use the `npm run prisma:*` scripts (they load it) |
+| API crashes with `missing secret` | Set `JWT_SECRET` in the root `.env` |

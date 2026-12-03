@@ -3,16 +3,20 @@ const {
   createNodemailerEmailSender,
   smtpConfigFromEnv,
 } = require('./infrastructure/nodemailerEmailSender');
+const { createOnMemberRegistered } = require('./application/onMemberRegistered');
 const {
-  createOnMemberRegistered,
+  createOnMemberEmailVerified,
   adminEmailsFromEnv,
-} = require('./application/onMemberRegistered');
+} = require('./application/onMemberEmailVerified');
 const { createEventBus } = require('../shared/eventBus');
-const { MEMBER_REGISTERED } = require('../identity/domain/events');
+const {
+  MEMBER_REGISTERED,
+  MEMBER_EMAIL_VERIFIED,
+} = require('../identity/domain/events');
 
 /**
  * Decorates the Fastify app with `emailSender` + `eventBus`.
- * Subscribes Notifications to MemberRegistered.
+ * Subscribes Notifications to identity registration events.
  *
  * @param {import('fastify').FastifyInstance} app
  * @param {{
@@ -28,11 +32,11 @@ function registerNotification(app, opts = {}) {
 
   assertEmailSender(emailSender);
 
-  const onMemberRegistered = createOnMemberRegistered({
-    emailSender,
-    getAdminEmails,
-  });
-  eventBus.subscribe(MEMBER_REGISTERED, onMemberRegistered);
+  eventBus.subscribe(MEMBER_REGISTERED, createOnMemberRegistered({ emailSender }));
+  eventBus.subscribe(
+    MEMBER_EMAIL_VERIFIED,
+    createOnMemberEmailVerified({ emailSender, getAdminEmails }),
+  );
 
   app.decorate('emailSender', emailSender);
   app.decorate('eventBus', eventBus);
