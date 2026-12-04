@@ -26,22 +26,21 @@ File: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
 | `pull_request` | targeting `main` | Runs CI (PR checks) |
 | `push` | on `main` | Re-runs CI after merge |
 
-### Planned jobs
+### Jobs
 
-Once the monorepo is in place (`apps/api`, `apps/web`):
+Jobs run **in parallel**. Check names below are what you select in the branch ruleset.
 
 | Job | Contents |
 |---|---|
-| `api` | `npm ci` → lint → Jest / Supertest |
-| `web` | `npm ci` → lint → tests → Vite build |
-
-Until the apps exist, the workflow ships a minimal `ci` job (checkout + structure check) so **green checks** can already be required on PRs.
+| `commitlint` | Root `npm ci --ignore-scripts` → Conventional Commits on the PR range (`base`…`head`), or `--last` on push to `main` |
+| `api` | Postgres 16 service → `npm ci` → `prisma generate` → `migrate deploy` → lint → format check → Jest |
+| `web` | `npm ci` → lint → format check → Vitest → Vite build |
 
 ### Secrets scan (Gitleaks)
 
 File: [`.github/workflows/gitleaks.yml`](../.github/workflows/gitleaks.yml) — see [secrets.md](./secrets.md).
 
-Runs in parallel with `ci`. Require the `gitleaks` check in the branch ruleset alongside `ci`.
+Runs in parallel with CI. Require the `gitleaks` check in the branch ruleset alongside `commitlint`, `api`, and `web`.
 
 ### Failure rule
 
@@ -61,9 +60,11 @@ Configure on GitHub:
 | Require a pull request before merging | **Yes** | Blocks direct pushes |
 | Required approvals | **1** | Another teammate reviews |
 | Require status checks to pass | **Yes** | Green CI before merge |
-| Required status checks | job(s) from CI / Gitleaks (e.g. `ci`, `gitleaks`, later `api` / `web`) | Checks must be green |
+| Required status checks | `commitlint`, `api`, `web`, `gitleaks` | Checks must be green |
 | Require conversation resolution | Optional | Close review threads before merge |
 | Do not allow bypassing the above settings | **Yes** (if possible) | Admins follow the same rule |
+
+After the first green run of the new jobs, update the ruleset: select those four checks and **remove** the old placeholder `ci` check if it is still listed.
 
 ### Who reviews whom
 
@@ -85,7 +86,7 @@ main (protected)
 
 1. Start from up-to-date `main`: `git pull origin main`
 2. Create a short named branch: `feat/admin-spaces`, `fix/conflict-detection`, `docs/ci-cd`…
-3. Commit regularly with clear messages
+3. Commit regularly with clear messages ([Conventional Commits](https://www.conventionalcommits.org/) — husky + commitlint locally)
 4. Open a PR to `main` (description + ticket link if needed)
 5. Wait for **green CI** + **1 approval**
 6. Merge (squash or merge commit — pick one team convention and stick to it)
@@ -106,9 +107,9 @@ main (protected)
 Do this once on the GitHub repository (owner / admin):
 
 - [ ] Push `.github/workflows/ci.yml` and this file via a PR
-- [ ] Confirm the workflow appears under **Actions** and goes green
-- [ ] Enable branch protection on `main` (§3)
-- [ ] Select the exact status check(s) in the ruleset (GitHub lists them after at least one successful run)
+- [ ] Confirm the workflow appears under **Actions** and goes green (`commitlint`, `api`, `web`, `gitleaks`)
+- [ ] Enable / update branch protection on `main` (§3)
+- [ ] Select the exact status checks in the ruleset (GitHub lists them after at least one successful run); remove obsolete `ci` if present
 - [ ] Smoke-test: direct push to `main` → **rejected**; PR without review / red CI → **merge blocked**
 
 Useful command (after `gh auth login`) to list rulesets:
@@ -121,9 +122,9 @@ gh api repos/elodie-boweren/-lesL-coworkspace/rulesets
 
 ## 6. Planned follow-ups (outside immediate MVP)
 
-- npm / pnpm cache in Actions to speed up jobs
-- Docker / Compose job (Postgres + Mailpit) for integration tests
+- Docker / Compose job (Postgres + Mailpit) for broader integration tests
 - Notifications (Slack / Google Chat) on pipeline failure
 - Preview environment (optional)
+- Build / push container images (CD)
 
 These are not required to close the “branch protection” ticket.

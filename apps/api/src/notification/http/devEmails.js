@@ -43,8 +43,7 @@ async function devEmailRoutes(app) {
       email: body.email || 'newbie@cowork.local',
       firstName: body.firstName || 'Ada',
       lastName: body.lastName || 'Lovelace',
-      verificationUrl:
-        body.verificationUrl || 'https://cowork.local/verify?token=dev-token',
+      verificationUrl: body.verificationUrl || 'https://cowork.local/verify?token=dev-token',
     });
 
     await app.eventBus.publish(MEMBER_REGISTERED, event);

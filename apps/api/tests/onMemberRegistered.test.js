@@ -45,9 +45,7 @@ describe('onMemberRegistered', () => {
   });
 
   it('requires verificationUrl', async () => {
-    expect(() => memberRegistered({ memberId: 'm1', email: 'x@y.com' })).toThrow(
-      /verificationUrl/,
-    );
+    expect(() => memberRegistered({ memberId: 'm1', email: 'x@y.com' })).toThrow(/verificationUrl/);
   });
 });
 
