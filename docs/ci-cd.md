@@ -33,8 +33,10 @@ Jobs run **in parallel**. Check names below are what you select in the branch ru
 | Job | Contents |
 |---|---|
 | `commitlint` | Root `npm ci --ignore-scripts` → Conventional Commits on the PR range (`base`…`head`), or `--last` on push to `main` |
-| `api` | Postgres 16 service → `npm ci` → `prisma generate` → `migrate deploy` → lint → format check → Jest |
-| `web` | `npm ci` → lint → format check → Vitest → Vite build |
+| `api` | Postgres 16 service → `npm ci` → `prisma generate` → `migrate deploy` → lint → format check → Jest **with coverage** → upload artifact `api-coverage` |
+| `web` | `npm ci` → lint → format check → Vitest **with coverage** → upload artifact `web-coverage` → Vite build |
+
+Coverage reports are available on each Actions run under **Artifacts** (HTML + lcov). The README shows a [workflow status badge](https://github.com/elodie-boweren/-lesL-coworkspace/actions/workflows/ci.yml) for the `CI` workflow on `main`.
 
 ### Secrets scan (Gitleaks)
 
