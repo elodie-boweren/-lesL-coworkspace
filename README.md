@@ -1,5 +1,7 @@
 # CoWork'Space
 
+[![CI](https://github.com/elodie-boweren/-lesL-coworkspace/actions/workflows/ci.yml/badge.svg)](https://github.com/elodie-boweren/-lesL-coworkspace/actions/workflows/ci.yml)
+
 Coworking space booking platform — monorepo.
 
 | Part | Path | Stack |
