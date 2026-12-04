@@ -1,0 +1,9 @@
+.card {
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--color-border);
+}
+
+.text {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-muted);
+}
