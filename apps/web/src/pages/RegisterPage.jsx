@@ -13,7 +13,6 @@ const EMPTY_FORM = {
   firstName: '',
   lastName: '',
   email: '',
-  phone: '',
   password: '',
   passwordConfirmation: '',
 };
@@ -38,7 +37,6 @@ export default function RegisterPage() {
         firstName: values.firstName.trim(),
         lastName: values.lastName.trim(),
         email: values.email.trim(),
-        phone: values.phone.trim(),
         password: values.password,
       });
     }
@@ -104,16 +102,6 @@ export default function RegisterPage() {
           value={values.email}
           onChange={handleChange}
           error={errors.email}
-        />
-        <TextField
-          label="téléphone"
-          name="phone"
-          type="tel"
-          autoComplete="tel"
-          placeholder="06 00 00 00 00"
-          value={values.phone}
-          onChange={handleChange}
-          error={errors.phone}
         />
         <div className={styles.row}>
           <TextField

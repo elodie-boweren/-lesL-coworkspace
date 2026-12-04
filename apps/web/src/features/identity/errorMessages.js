@@ -28,3 +28,11 @@ export function registerErrorMessage(error) {
   if (error.status >= 500) return SERVER_ERROR;
   return serverMessage(error) ?? 'Vérifiez les informations saisies.';
 }
+
+/** Turns a failed email confirmation into a message for the visitor. */
+export function verifyEmailErrorMessage(error) {
+  if (!(error instanceof ApiError)) return NETWORK_ERROR;
+  if (error.status === 409) return 'Cette adresse email est déjà confirmée.';
+  if (error.status >= 500) return SERVER_ERROR;
+  return serverMessage(error) ?? 'Ce lien est invalide ou a expiré.';
+}

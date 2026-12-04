@@ -6,7 +6,6 @@ const VALID = {
   prénom: 'Camille',
   nom: 'Durand',
   email: 'camille@example.com',
-  téléphone: '06 12 34 56 78',
   'mot de passe': 'secret123',
   confirmer: 'secret123',
 };
@@ -19,17 +18,17 @@ async function fillForm(user, overrides = {}) {
 }
 
 describe('RegisterPage', () => {
-  it('checks the password confirmation and the phone format', async () => {
+  it('checks the password length and confirmation', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
     renderWithRouter('/inscription');
 
-    await fillForm(user, { téléphone: '12', confirmer: 'different' });
+    await fillForm(user, { 'mot de passe': 'short', confirmer: 'different' });
     await user.click(screen.getByRole('button', { name: 'Créer mon compte' }));
 
+    expect(screen.getByText('Au moins 8 caractères.')).toBeInTheDocument();
     expect(screen.getByText('Les mots de passe ne correspondent pas.')).toBeInTheDocument();
-    expect(screen.getByText(/Numéro invalide/)).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -49,7 +48,6 @@ describe('RegisterPage', () => {
       firstName: 'Camille',
       lastName: 'Durand',
       email: 'camille@example.com',
-      phone: '06 12 34 56 78',
       password: 'secret123',
     });
   });

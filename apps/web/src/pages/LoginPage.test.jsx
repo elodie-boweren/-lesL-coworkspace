@@ -23,7 +23,10 @@ describe('LoginPage', () => {
   });
 
   it('logs in, stores the session and goes to the requested page', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ token: 'jwt-123', member: MEMBER }));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ accessToken: 'jwt-123', tokenType: 'Bearer' }))
+      .mockResolvedValueOnce(jsonResponse({ memberId: MEMBER.id, role: 'MEMBER' }));
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
     const { router } = renderWithRouter('/mes-reservations');
@@ -32,13 +35,60 @@ describe('LoginPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Mes réservations' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/mes-reservations');
-    const [url, options] = fetchMock.mock.calls[0];
-    expect(url).toBe('/api/auth/login');
-    expect(JSON.parse(options.body)).toEqual({
+
+    const [loginUrl, loginOptions] = fetchMock.mock.calls[0];
+    expect(loginUrl).toBe('/api/auth/login');
+    expect(JSON.parse(loginOptions.body)).toEqual({
       email: 'camille@example.com',
       password: 'secret123',
     });
-    expect(JSON.parse(window.localStorage.getItem('cowork.session')).token).toBe('jwt-123');
+    const [meUrl, meOptions] = fetchMock.mock.calls[1];
+    expect(meUrl).toBe('/api/auth/me');
+    expect(meOptions.headers.Authorization).toBe('Bearer jwt-123');
+
+    const session = JSON.parse(window.localStorage.getItem('cowork.session'));
+    expect(session.token).toBe('jwt-123');
+    expect(session.member).toEqual({ id: MEMBER.id, email: 'camille@example.com', role: 'MEMBER' });
+  });
+
+  it('gives access to the administration to an admin', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse({ accessToken: 'jwt-admin', tokenType: 'Bearer' }))
+        .mockResolvedValueOnce(jsonResponse({ memberId: 'a-1', role: 'ADMIN' })),
+    );
+    const user = userEvent.setup();
+    const { router } = renderWithRouter('/admin');
+
+    await fillAndSubmit(user);
+
+    expect(await screen.findByRole('heading', { name: 'Administration' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin');
+  });
+
+  it('shows the reason sent by the API when the account is not active', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(
+          {
+            code: 'ACCOUNT_NOT_ACTIVE',
+            message: 'Votre compte est en attente de validation par un administrateur.',
+          },
+          403,
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithRouter('/connexion');
+
+    await fillAndSubmit(user);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Votre compte est en attente de validation par un administrateur.',
+    );
   });
 
   it('shows a clear message on wrong credentials', async () => {
