@@ -10,11 +10,15 @@ Complète [`DOMAIN.md`](./DOMAIN.md) (métier) et [`ci-cd.md`](./ci-cd.md) (Git 
 | Couche | Choix | Pourquoi |
 |---|---|---|
 | Front | React + Vite | Standard équipe, SPA rapide pour plan + calendrier |
-| API | Node.js + Fastify | Léger, schémas JSON, plugins ; déjà amorcé dans `apps/api` |
-| Données | PostgreSQL 16 + Prisma *(à venir)* | Contraintes réelles (exclusion GiST pour BK-03), SQL mature |
-| Auth | JWT + mots de passe hashés | Compte activé **par l’admin** (pas de vérif email membre) |
-| Email | Nodemailer + Mailpit (Docker) | MVP : notif admin (nouvel inscrit) + confirmation / rappel 24h / annulation résa |
-| Tests | Jest + Supertest | API + règles métier (conflits) |
+| Routing / données front | React Router + TanStack Query | Routes protégées par rôle ; cache, chargement et erreurs des appels API sans code maison |
+| Styles | CSS Modules | Styles isolés par composant, sans dépendance supplémentaire |
+| API | Node.js + Fastify | Léger, schémas JSON, plugins ; `app.inject` pour tester sans serveur |
+| Validation | Zod | Contrôle des entrées HTTP avant les cas d’usage |
+| Données | PostgreSQL 16 + Prisma | Contraintes réelles (exclusion GiST pour BK-03), migrations versionnées, client typé |
+| Auth | JWT (`@fastify/jwt`) + argon2 | Inscription → vérification email → validation **par l’admin** → `ACTIVE` (seul statut qui peut se connecter, ID-03) |
+| Email | Nodemailer + Mailpit (Docker) | Vérification email, notif admin (nouvel inscrit), confirmation / rappel 24h / annulation résa |
+| Tests | Jest (API) · Vitest + Testing Library (front) | Règles métier (conflits) côté API ; écrans testés comme les utilise un membre |
+| Conteneurs | Docker (API, front servi par nginx) + Docker Compose (PostgreSQL, Mailpit) | Même environnement en local, en CI et au déploiement |
 | Monorepo | `apps/api`, `apps/web`, `docs/` | Une PR, un CI, frontières DDD en dossiers |
 | Qualité Git | Husky + Commitlint + Gitleaks | Messages conventionnels + pas de secrets |
 
@@ -35,6 +39,8 @@ HTTP (Fastify)
     → domain (entities, policies, events)
   ← infrastructure (Prisma, Nodemailer, Clock)
 ```
+
+**Front** (`apps/web/src`) : `pages/` (un écran par route), `features/<contexte>/` (appels API et règles d’affichage d’un bounded context, ex. `features/identity`), `components/` (layout et UI réutilisables), `lib/apiClient.js` (seul point d’appel HTTP, base URL via `VITE_API_URL`).
 
 ---
 
@@ -75,6 +81,6 @@ Source : [`DOMAIN.md`](./DOMAIN.md) §6.
 
 ## 6. Évolutions prévues
 
-- Jobs CI `api` / `web` (lint, test, build) à la place du check structure minimal  
 - Prisma migrate + seed documentés dans le README  
+- Publication des images Docker sur GHCR + déploiement (J6)  
 - Export PDF (`pdfkit`) et recherche globale si le temps le permet  
