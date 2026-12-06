@@ -124,9 +124,15 @@ jobs:
         if: needs.changes.outputs.api == 'true'
         run: npm run format:check
 
-      - name: Test
-        if: needs.changes.outputs.api == 'true'
-        run: npm test
+      - name: Test with coverage
+        run: npm run test:coverage
+
+      - name: Upload API coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage
+          path: apps/api/coverage/
+          if-no-files-found: error
 
   web:
     name: web
@@ -164,9 +170,15 @@ jobs:
         if: needs.changes.outputs.web == 'true'
         run: npm run format:check
 
-      - name: Test
-        if: needs.changes.outputs.web == 'true'
-        run: npm test
+      - name: Test with coverage
+        run: npm run test:coverage
+
+      - name: Upload web coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-coverage
+          path: apps/web/coverage/
+          if-no-files-found: error
 
       - name: Build
         if: needs.changes.outputs.web == 'true'
