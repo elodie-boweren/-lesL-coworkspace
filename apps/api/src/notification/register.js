@@ -8,12 +8,20 @@ const {
   createOnMemberEmailVerified,
   adminEmailsFromEnv,
 } = require('./application/onMemberEmailVerified');
+const { createOnBookingConfirmed } = require('./application/onBookingConfirmed');
+const { createOnBookingCancelled } = require('./application/onBookingCancelled');
+const { createOnBookingRescheduled } = require('./application/onBookingRescheduled');
 const { createEventBus } = require('../shared/eventBus');
 const { MEMBER_REGISTERED, MEMBER_EMAIL_VERIFIED } = require('../identity/domain/events');
+const {
+  BOOKING_CONFIRMED,
+  BOOKING_CANCELLED,
+  BOOKING_RESCHEDULED,
+} = require('../booking/domain/events');
 
 /**
  * Decorates the Fastify app with `emailSender` + `eventBus`.
- * Subscribes Notifications to identity registration events.
+ * Subscribes Notifications to identity + booking domain events.
  *
  * @param {import('fastify').FastifyInstance} app
  * @param {{
@@ -34,6 +42,10 @@ function registerNotification(app, opts = {}) {
     MEMBER_EMAIL_VERIFIED,
     createOnMemberEmailVerified({ emailSender, getAdminEmails }),
   );
+
+  eventBus.subscribe(BOOKING_CONFIRMED, createOnBookingConfirmed({ emailSender }));
+  eventBus.subscribe(BOOKING_CANCELLED, createOnBookingCancelled({ emailSender }));
+  eventBus.subscribe(BOOKING_RESCHEDULED, createOnBookingRescheduled({ emailSender }));
 
   app.decorate('emailSender', emailSender);
   app.decorate('eventBus', eventBus);
