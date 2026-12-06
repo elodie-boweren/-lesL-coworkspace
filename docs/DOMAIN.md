@@ -165,7 +165,8 @@ register ──► PENDING_EMAIL_VERIFICATION ──verifyEmail──► PENDING
 `isArchived`, and links to `Equipment` via `SpaceEquipment`.
 
 **Entity**: `Equipment`. Holds `label` (unique). Admin-managed catalog
-(projector, screen, whiteboard, video conference, …).
+(e.g. Vidéoprojecteur, Écran, Tableau blanc, Visioconférence). Labels are
+shown in the UI, so they are stored in French.
 
 **Value objects**: `SpaceType` (`DESK`, `MEETING_ROOM`), `Capacity`
 
@@ -174,10 +175,24 @@ register ──► PENDING_EMAIL_VERIFICATION ──verifyEmail──► PENDING
 | SC-01 | A desk has a capacity of 1. |
 | SC-02 | Capacity is a positive integer. |
 | SC-03 | A space with future bookings is archived, not deleted. |
+| SC-04 | A space name is unique (also enforced by a unique index on `spaces.name`). |
 
-**Use cases**: `CreateSpace`, `UpdateSpace`, `ArchiveSpace`, `ListSpaces`,
-`GetSpaceDetails`, `CreateEquipment`, `ListEquipment`, `AttachEquipmentToSpace`,
-`DetachEquipmentFromSpace`
+SC-01 and SC-02 are enforced by `Space.create()` / `Capacity`; SC-02 is also
+guaranteed by a `CHECK (capacity > 0)` constraint in the database.
+
+**Use cases**
+
+| Use case | Status |
+|---|---|
+| `ListSpaces` (filter by `SpaceType`, archived spaces hidden) | Done — `GET /spaces` |
+| `GetSpaceDetails` | Done — `GET /spaces/:id` |
+| `ListEquipment` | Done — `GET /equipment` |
+| `CreateSpace`, `UpdateSpace`, `ArchiveSpace` | Planned (admin) |
+| `CreateEquipment`, `AttachEquipmentToSpace`, `DetachEquipmentFromSpace` | Planned (admin) |
+
+**Demo data**: [`apps/api/prisma/seed.js`](../apps/api/prisma/seed.js) creates
+50 desks (`Poste 01` … `Poste 50`), 4 meeting rooms and their equipment
+(see README §3).
 
 ### 3.4 Notifications
 
@@ -220,7 +235,7 @@ Read-only queries, no aggregates.
 | Validation de l'inscription | `ApproveRegistration` | Use case | identity | Admin manually approves a new member. |
 | Jeton de vérification | `VerificationToken` | Value object | identity | Single-use, expiring token sent by email. |
 | Réinitialisation du mot de passe | `ResetPassword` / `PasswordResetToken` | Use case / VO | identity | Forgotten password flow. |
-| Espace | `Space` | Entity (aggregate root) | catalog | Any bookable place (desk or room). |
+| Espace | `Space` | Entity (aggregate root) | catalog | Any bookable place (desk or room), identified by a unique name. |
 | Type d'espace | `SpaceType` | Value object | catalog | `DESK` or `MEETING_ROOM`. |
 | Poste de travail (open space) | `Desk` (`SpaceType.DESK`) | Value | catalog | Individual seat in the open space. |
 | Salle de réunion | `MeetingRoom` (`SpaceType.MEETING_ROOM`) | Value | catalog | Closed room for several people. |
