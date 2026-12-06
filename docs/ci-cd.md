@@ -28,15 +28,25 @@ File: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
 
 ### Jobs
 
-Jobs run **in parallel**. Check names below are what you select in the branch ruleset.
+`commitlint` and path detection run on every CI trigger. Check names below are what you select in the branch ruleset.
+
+`api` / `web` **always report a status check** (so required checks stay green), but their heavy steps run only when relevant paths change ([`dorny/paths-filter`](https://github.com/dorny/paths-filter)).
 
 | Job | Contents |
 |---|---|
-| `commitlint` | Root `npm ci --ignore-scripts` → Conventional Commits on the PR range (`base`…`head`), or `--last` on push to `main` |
-| `api` | Postgres 16 service → `npm ci` → `prisma generate` → `migrate deploy` → lint → format check → Jest **with coverage** → upload artifact `api-coverage` |
-| `web` | `npm ci` → lint → format check → Vitest **with coverage** → upload artifact `web-coverage` → Vite build |
+| `changes` | Detects whether `api` / `web` paths changed (outputs for the other jobs) |
+| `commitlint` | Always → root `npm ci --ignore-scripts` → Conventional Commits on the PR range (`base`…`head`), or `--last` on push to `main` |
+| `api` | Always reports; full pipeline only if API paths changed → Postgres 16 → `npm ci` → Prisma → lint → format → Jest |
+| `web` | Always reports; full pipeline only if web paths changed → lint → format → Vitest → Vite build |
 
-Coverage reports are available on each Actions run under **Artifacts** (HTML + lcov). The README shows a [workflow status badge](https://github.com/elodie-boweren/-lesL-coworkspace/actions/workflows/ci.yml) for the `CI` workflow on `main`.
+#### Path filters
+
+| Output | Paths that trigger the full job |
+|---|---|
+| `api` | `apps/api/**`, `.github/workflows/ci.yml`, `.nvmrc`, `docker-compose.yml`, `.env.example` |
+| `web` | `apps/web/**`, `.github/workflows/ci.yml`, `.nvmrc` |
+
+Examples: a PR that only edits `apps/api/**` skips the heavy web steps; docs-only PRs skip both heavy pipelines (checks still pass). Changing `ci.yml` or `.nvmrc` runs **both** full jobs.
 
 ### Secrets scan (Gitleaks)
 

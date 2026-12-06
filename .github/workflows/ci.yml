@@ -7,6 +7,34 @@ on:
     branches: [main]
 
 jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.filter.outputs.api }}
+      web: ${{ steps.filter.outputs.web }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Detect which app(s) are affected so api/web can skip heavy work.
+      # Jobs still run (report success) so required status checks stay green when skipped.
+      - name: Detect path changes
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            api:
+              - 'apps/api/**'
+              - '.github/workflows/ci.yml'
+              - '.nvmrc'
+              - 'docker-compose.yml'
+              - '.env.example'
+            web:
+              - 'apps/web/**'
+              - '.github/workflows/ci.yml'
+              - '.nvmrc'
+
   commitlint:
     name: commitlint
     runs-on: ubuntu-latest
@@ -38,6 +66,7 @@ jobs:
 
   api:
     name: api
+    needs: changes
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -59,10 +88,16 @@ jobs:
     env:
       DATABASE_URL: postgresql://cowork:cowork@localhost:5432/cowork
     steps:
+      - name: Skip when no API changes
+        if: needs.changes.outputs.api != 'true'
+        run: echo "No API-related path changes; skipping api pipeline."
+
       - name: Checkout
+        if: needs.changes.outputs.api == 'true'
         uses: actions/checkout@v4
 
       - name: Setup Node
+        if: needs.changes.outputs.api == 'true'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -70,18 +105,23 @@ jobs:
           cache-dependency-path: apps/api/package-lock.json
 
       - name: Install dependencies
+        if: needs.changes.outputs.api == 'true'
         run: npm ci
 
       - name: Generate Prisma Client
+        if: needs.changes.outputs.api == 'true'
         run: npx prisma generate
 
       - name: Apply migrations
+        if: needs.changes.outputs.api == 'true'
         run: npx prisma migrate deploy
 
       - name: Lint
+        if: needs.changes.outputs.api == 'true'
         run: npm run lint
 
       - name: Check formatting
+        if: needs.changes.outputs.api == 'true'
         run: npm run format:check
 
       - name: Test with coverage
@@ -96,15 +136,22 @@ jobs:
 
   web:
     name: web
+    needs: changes
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/web
     steps:
+      - name: Skip when no web changes
+        if: needs.changes.outputs.web != 'true'
+        run: echo "No web-related path changes; skipping web pipeline."
+
       - name: Checkout
+        if: needs.changes.outputs.web == 'true'
         uses: actions/checkout@v4
 
       - name: Setup Node
+        if: needs.changes.outputs.web == 'true'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -112,12 +159,15 @@ jobs:
           cache-dependency-path: apps/web/package-lock.json
 
       - name: Install dependencies
+        if: needs.changes.outputs.web == 'true'
         run: npm ci
 
       - name: Lint
+        if: needs.changes.outputs.web == 'true'
         run: npm run lint
 
       - name: Check formatting
+        if: needs.changes.outputs.web == 'true'
         run: npm run format:check
 
       - name: Test with coverage
@@ -131,4 +181,5 @@ jobs:
           if-no-files-found: error
 
       - name: Build
+        if: needs.changes.outputs.web == 'true'
         run: npm run build
