@@ -1,0 +1,72 @@
+const { DomainError } = require('../../shared/domainError');
+const { BookingRules } = require('./bookingRules');
+
+class InvalidTimeSlotError extends DomainError {
+  constructor(message = 'Le créneau horaire est invalide.') {
+    super('INVALID_TIME_SLOT', message);
+  }
+}
+class InvalidBookingDurationError extends DomainError {
+  constructor() {
+    super(
+      'INVALID_BOOKING_DURATION',
+      `Une réservation dure entre ${BookingRules.MIN_DURATION_MINUTES} minutes et ${BookingRules.MAX_DURATION_MINUTES / 60} heures.`,
+    );
+  }
+}
+class OutsideOpeningHoursError extends DomainError {
+  constructor() {
+    super('OUTSIDE_OPENING_HOURS', 'Les réservations sont possibles uniquement entre 9 h et 19 h.');
+  }
+}
+class TimeSlotInPastError extends DomainError {
+  constructor() {
+    super('BOOKING_IN_PAST', 'Impossible de réserver un créneau dans le passé.');
+  }
+}
+class InvalidEventVisibilityError extends DomainError {
+  constructor() {
+    super('INVALID_EVENT_VISIBILITY', 'Visibilité de l’événement invalide.');
+  }
+}
+class SlotAlreadyBookedError extends DomainError {
+  constructor() {
+    super('SLOT_ALREADY_BOOKED', 'Cet espace est déjà réservé sur ce créneau.');
+  }
+}
+class MemberAlreadyBookedError extends DomainError {
+  constructor() {
+    super('MEMBER_ALREADY_BOOKED', 'Vous avez déjà une réservation sur ce créneau.');
+  }
+}
+class BookingNotOwnedError extends DomainError {
+  constructor() {
+    super('BOOKING_NOT_OWNED', 'Vous ne pouvez modifier que vos propres réservations.');
+  }
+}
+class BookingAlreadyCancelledError extends DomainError {
+  constructor() {
+    super('BOOKING_ALREADY_CANCELLED', 'Cette réservation est déjà annulée.');
+  }
+}
+class ModificationDeadlinePassedError extends DomainError {
+  constructor() {
+    super(
+      'MODIFICATION_DEADLINE_PASSED',
+      'Une réservation ne peut plus être modifiée ni annulée moins d’1 h avant son début.',
+    );
+  }
+}
+
+module.exports = {
+  InvalidTimeSlotError,
+  InvalidBookingDurationError,
+  OutsideOpeningHoursError,
+  TimeSlotInPastError,
+  InvalidEventVisibilityError,
+  SlotAlreadyBookedError,
+  MemberAlreadyBookedError,
+  BookingNotOwnedError,
+  BookingAlreadyCancelledError,
+  ModificationDeadlinePassedError,
+};
