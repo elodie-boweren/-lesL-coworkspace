@@ -36,6 +36,19 @@ npm run secrets:scan
 
 Exit code ≠ 0 means at least one secret-like finding — fix or remove it before opening a PR.
 
+## Deploy hooks (CD)
+
+Optional repository secrets used by the `deliver` job on push to `main` (see [ci-cd.md](./ci-cd.md) §3):
+
+| Secret | Purpose |
+|---|---|
+| `DEPLOY_HOOK_API` | Trigger API host redeploy (`POST`) |
+| `DEPLOY_HOOK_FRONT` | Trigger frontend host redeploy (`POST`) |
+
+Unset secrets → hooks are skipped; the job stays green. Do not commit hook URLs.
+
+Non-secret build config: Actions variable `VITE_API_URL` (web Docker build-arg).
+
 ## Rules of the road
 
 - Never commit real `.env` files (see `.gitignore`)
