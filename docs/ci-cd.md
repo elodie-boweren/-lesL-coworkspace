@@ -48,6 +48,8 @@ File: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
 
 Examples: a PR that only edits `apps/api/**` skips the heavy web steps; docs-only PRs skip both heavy pipelines (checks still pass). Changing `ci.yml` or `.nvmrc` runs **both** full jobs.
 
+`api` / `web` always run `actions/checkout` first so `working-directory: apps/api|web` exists even when the heavy steps are skipped.
+
 ### Secrets scan (Gitleaks)
 
 File: [`.github/workflows/gitleaks.yml`](../.github/workflows/gitleaks.yml) — see [secrets.md](./secrets.md).
