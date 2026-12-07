@@ -93,8 +93,11 @@ Relationships:
 **Value objects**: `TimeSlot`, `RecurrenceRule`, `BookingStatus`,
 `EventVisibility`
 
-**Domain service / policy**: `AvailabilityPolicy`. It checks that a time slot
-does not overlap any active booking of the same space.
+**Domain service / policy**: `AvailabilityPolicy`. It checks that a booking
+does not overlap any active booking of the same space (BK-03) or of the same
+member (BK-11), ignoring the booking itself when rescheduling (BK-08).
+Client parameters (opening hours, durations, 1 h deadline) live in
+`booking/domain/bookingRules.js`.
 
 **Ports (interfaces in `domain/`)**: `BookingRepository`, `MemberDirectory`,
 `SpaceDirectory`, `DomainEventPublisher`, `Clock`
@@ -109,10 +112,11 @@ does not overlap any active booking of the same space.
 | BK-04 | Only an **active** member can book. |
 | BK-05 | One member books the whole space; other attendees are not modelled. Desk capacity is always 1 on `Space`. |
 | BK-06 | Only the owner (or an admin) can reschedule or cancel a booking. |
-| BK-07 | A booking that has already started cannot be rescheduled or cancelled. |
+| BK-07 | A booking cannot be rescheduled or cancelled less than 1 hour before it starts (so never once started). |
 | BK-08 | Rescheduling re-checks BK-01 to BK-05, ignoring the booking itself. |
 | BK-09 | A recurring booking creates every available occurrence; conflicting occurrences are reported, not silently skipped. |
-| BK-10 | Booking hours are limited to opening hours. |
+| BK-10 | Bookings are within opening hours (09:00-19:00, Europe/Paris, same day) and last 15 min to 4 h. |
+| BK-11 | A member cannot hold two active bookings that overlap (also enforced by `bookings_member_no_overlap`). |
 
 **Use cases (application layer)**: `BookSpace`, `RescheduleBooking`,
 `CancelBooking`, `BookRecurringSlot`, `CancelRecurringBooking`,
@@ -231,6 +235,7 @@ Read-only queries, no aggregates.
 | Créneau horaire | `TimeSlot` | Value object | booking | Immutable `[start, end[` interval; knows `overlaps()`. |
 | Chevauchement | `overlaps()` | Method | booking | Two time slots share at least one instant. |
 | Double réservation | `double-booking` / `SlotAlreadyBookedError` | Domain error | booking | Forbidden overlap on the same space (BK-03). |
+| Réservation simultanée d'un membre | `MemberAlreadyBookedError` | Domain error | booking | A member already has an active booking on an overlapping time slot (BK-11). |
 | Disponibilité | `Availability` / `AvailabilityPolicy` | Domain service | booking | Whether a space is free on a time slot. |
 | Réserver | `BookSpace` / `book()` | Use case | booking | Create a confirmed booking. |
 | Modifier une réservation | `RescheduleBooking` / `reschedule()` | Use case | booking | Change the time slot (or space) of a booking. |
