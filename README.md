@@ -100,13 +100,37 @@ With Postgres up (`docker compose up -d`):
 cd apps/api
 npm run prisma:generate   # generate the Prisma client (required: the API won't start without it)
 npm run prisma:deploy     # apply migrations to the local database
+npm run db:seed           # load demo data (see below)
 # npm run prisma:migrate  # create new migrations during development
 # npm run prisma:studio   # browse / edit data at http://localhost:5555
+# npm run db:reset        # wipe the local database, re-apply migrations, re-run the seed
 ```
 
-> Run `prisma:generate` again after every `npm install` and every change to `schema.prisma`.
+> Run `prisma:generate` again after every `npm install` and every change to `schema.prisma`
+> (`prisma:migrate` does it for you).
 > Run `prisma:deploy` after pulling new migrations.
-> The `prisma:*` scripts load the root `.env`, like `npm run dev`.
+> `prisma:migrate`, `prisma:deploy`, `prisma:studio`, `db:seed` and `db:reset` load the **root** `.env`,
+> like `npm run dev`. Always use these npm scripts rather than `npx prisma ...` directly.
+> The Docker image does not use these scripts: its entrypoint gets `DATABASE_URL` from the container environment.
+
+### Demo data (seed)
+
+[`apps/api/prisma/seed.js`](apps/api/prisma/seed.js) fills the space catalog:
+
+| Data | Content |
+|---|---|
+| Desks | 50 (`DESK`, capacity 1), named `Poste 01` … `Poste 50` |
+| Meeting rooms | 4 (`MEETING_ROOM`, capacity 4 to 12) |
+| Equipment | Vidéoprojecteur, Écran, Tableau blanc, Visioconférence — attached to the meeting rooms |
+
+```bash
+cd apps/api
+npm run db:seed
+# Seed done: 50 desks, 4 meeting rooms, 4 equipment.
+```
+
+The seed is **idempotent**: it upserts by space name and equipment label, so running it
+again creates no duplicates. It is never run automatically (not in the Docker image either).
 
 ---
 
@@ -183,6 +207,22 @@ with `npm run prisma:studio`, then:
 curl -X POST http://localhost:3000/auth/login \
   -H 'content-type: application/json' \
   -d '{"email":"ada@cowork.local","password":"motdepasse123"}'
+```
+
+#### Space catalog
+
+All routes require the header `Authorization: Bearer <accessToken>` (see login above).
+Run `npm run db:seed` first to get demo spaces.
+
+| Method | Route | Query / params | Result |
+|---|---|---|---|
+| GET | `/spaces` | `type?` = `DESK` \| `MEETING_ROOM` | 200 — non-archived spaces with their equipment |
+| GET | `/spaces/:id` | `id` (UUID) | 200 — one space · 404 `SPACE_NOT_FOUND` |
+| GET | `/equipment` | — | 200 — equipment catalog |
+
+```bash
+curl "http://localhost:3000/spaces?type=MEETING_ROOM" \
+  -H 'authorization: Bearer <accessToken>'
 ```
 
 ### Run the Web app in development
@@ -278,7 +318,7 @@ docker build -t cowork-api ./apps/api
 docker run --rm -p 3000:3000 --env-file .env -e DATABASE_URL=postgresql://cowork:<POSTGRES_PASSWORD>@host.docker.internal:5433/cowork -e SMTP_HOST=host.docker.internal cowork-api
 ```
 
-The entrypoint applies migrations automatically, then starts the server.
+The entrypoint applies migrations automatically, then starts the server (the demo seed is not run).
 `/dev/emails/*` routes are disabled in the image (`NODE_ENV=production`).
 
 ---
@@ -293,7 +333,8 @@ The entrypoint applies migrations automatically, then starts the server.
 │   │   ├── docker-entrypoint.sh
 │   │   ├── prisma/
 │   │   │   ├── schema.prisma   # Database schema (from docs/mld.md)
-│   │   │   └── migrations/     # SQL migrations (applied with prisma:deploy)
+│   │   │   ├── migrations/     # SQL migrations (applied with prisma:deploy)
+│   │   │   └── seed.js         # Demo data: 50 desks, 4 meeting rooms, equipment
 │   │   ├── src/
 │   │   │   ├── app.js          # Fastify app factory (used by server + tests)
 │   │   │   ├── server.js       # Entry point: starts the HTTP server
@@ -302,6 +343,12 @@ The entrypoint applies migrations automatically, then starts the server.
 │   │   │   │   ├── application/    # Use cases: RegisterMember, VerifyEmail, LogIn
 │   │   │   │   ├── infrastructure/ # Prisma + in-memory repositories, argon2 hasher, token generator
 │   │   │   │   ├── http/           # Fastify routes (/auth/*) + Zod schemas
+│   │   │   │   └── register.js     # Wires the context into the app
+│   │   │   ├── catalog/        # Bounded context: spaces (desks, meeting rooms) and equipment
+│   │   │   │   ├── domain/         # Space, Capacity, SpaceType, Equipment, errors, ports
+│   │   │   │   ├── application/    # Use cases: ListSpaces, GetSpaceDetails, ListEquipment
+│   │   │   │   ├── infrastructure/ # Prisma + in-memory repositories
+│   │   │   │   ├── http/           # Fastify routes (/spaces, /equipment) + Zod schemas
 │   │   │   │   └── register.js     # Wires the context into the app
 │   │   │   ├── notification/   # Bounded context: emails sent in reaction to domain events
 │   │   │   │   ├── domain/         # EmailSender port
@@ -346,5 +393,7 @@ The entrypoint applies migrations automatically, then starts the server.
 | `npm run dev` can't find `.env` | Make sure `.env` exists at the **repository root**, not in `apps/api` |
 | Wrong Node version errors | Run `nvm use` (Node 26 required) |
 | `Cannot find module '.prisma/client/default'` | Run `npm run prisma:generate` in `apps/api` |
-| `P1012 Environment variable not found: DATABASE_URL` | `.env` must be at the repo root; use the `npm run prisma:*` scripts (they load it) |
+| `P1012 Environment variable not found: DATABASE_URL` | `.env` must be at the repo root; use the `npm run prisma:*` / `db:*` scripts (they load it), not `npx prisma ...` |
+| Prisma Studio opens but shows `Environment variable not found: DATABASE_URL` | Start it with `npm run prisma:studio`, not `npx prisma studio` |
+| `Argument where of type ...WhereUniqueInput needs at least one of id` | The Prisma client is out of date: run `npm run prisma:deploy` then `npm run prisma:generate` |
 | API crashes with `missing secret` | Set `JWT_SECRET` in the root `.env` |

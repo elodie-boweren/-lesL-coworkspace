@@ -123,7 +123,7 @@ model AuthToken {
 
 model Space {
   id           String    @id @default(uuid()) @db.Uuid
-  name         String
+  name         String    @unique
   spaceType    SpaceType @map("space_type")
   capacity     Int
   isArchived   Boolean   @default(false) @map("is_archived")
