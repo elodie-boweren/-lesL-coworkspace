@@ -88,13 +88,14 @@ jobs:
     env:
       DATABASE_URL: postgresql://cowork:cowork@localhost:5432/cowork
     steps:
+      # Always checkout so defaults.working-directory (apps/api) exists on skip.
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Skip when no API changes
         if: needs.changes.outputs.api != 'true'
+        working-directory: ${{ github.workspace }}
         run: echo "No API-related path changes; skipping api pipeline."
-
-      - name: Checkout
-        if: needs.changes.outputs.api == 'true'
-        uses: actions/checkout@v4
 
       - name: Setup Node
         if: needs.changes.outputs.api == 'true'
@@ -125,9 +126,11 @@ jobs:
         run: npm run format:check
 
       - name: Test with coverage
+        if: needs.changes.outputs.api == 'true'
         run: npm run test:coverage
 
       - name: Upload API coverage
+        if: needs.changes.outputs.api == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: api-coverage
@@ -142,13 +145,14 @@ jobs:
       run:
         working-directory: apps/web
     steps:
+      # Always checkout so defaults.working-directory (apps/web) exists on skip.
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Skip when no web changes
         if: needs.changes.outputs.web != 'true'
+        working-directory: ${{ github.workspace }}
         run: echo "No web-related path changes; skipping web pipeline."
-
-      - name: Checkout
-        if: needs.changes.outputs.web == 'true'
-        uses: actions/checkout@v4
 
       - name: Setup Node
         if: needs.changes.outputs.web == 'true'
@@ -171,9 +175,11 @@ jobs:
         run: npm run format:check
 
       - name: Test with coverage
+        if: needs.changes.outputs.web == 'true'
         run: npm run test:coverage
 
       - name: Upload web coverage
+        if: needs.changes.outputs.web == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: web-coverage
