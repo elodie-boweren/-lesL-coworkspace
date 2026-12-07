@@ -34,6 +34,14 @@ function registerIdentity(app, { eventBus, ...overrides } = {}) {
     }
   });
 
+  app.decorate('requireAdmin', async (request, reply) => {
+    if (request.user?.role !== 'ADMIN') {
+      return reply
+        .code(403)
+        .send({ code: 'FORBIDDEN', message: 'Accès réservé aux administrateurs.' });
+    }
+  });
+
   const deps = {
     memberRepository,
     authTokenRepository,
