@@ -9,7 +9,8 @@ Index des docs du dépôt. Setup machine : voir le [`README`](../README.md) à l
 | [mcd.md](./mcd.md) | Modèle conceptuel de données |
 | [mld.md](./mld.md) | Modèle logique (tables PostgreSQL / Prisma) |
 | [tech-choices.md](./tech-choices.md) | Choix techniques et architecture MVP |
-| [scenario-test.md](./scenario-test.md) | Parcours de test / démo inscription → réservation |
+| [scenario-test.md](./scenario-test.md) | Parcours de test / démo inscription → réservation (FR) |
+| [acceptance-test-plan.md](./acceptance-test-plan.md) | Cahier de recette EN + backlog TDD (Jest / Vitest) |
 | [ci-cd.md](./ci-cd.md) | Branches, PR, CI, protection de `main` |
 | [secrets.md](./secrets.md) | Scan Gitleaks (local + CI) |
 
@@ -20,4 +21,6 @@ Index des docs du dépôt. Setup machine : voir le [`README`](../README.md) à l
 3. Données → `mcd.md` puis `mld.md`  
 4. Technique → `tech-choices.md`  
 5. Process Git → `ci-cd.md` / `secrets.md`  
-6. Recette → `scenario-test.md`  
+6. Recette démo → `scenario-test.md`  
+7. Cahier de recette / TDD → `acceptance-test-plan.md`  
+
