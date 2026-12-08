@@ -14,8 +14,8 @@ Companion docs:
 **Stack under test:** React (Vite) + Fastify + PostgreSQL + Prisma  
 **Automation:** Jest (`apps/api`) · Vitest (`apps/web`)
 
-**Handoff:** Waves 1–5 ship as **failing Jest specs** (no production code in this PR).  
-Colleagues implement until those tests turn green. Existing domain tests (`booking.test.js`, etc.) stay green.
+**Handoff:** Waves 1–5 ship as **failing Jest specs**; wave 6 as **failing Vitest UI specs** (no production code in this PR).  
+Colleagues implement until those tests turn green. Existing domain / Login / Register Vitest stay green.
 
 ---
 
@@ -161,7 +161,7 @@ Work **one wave at a time**. Update §2–§6 Status as you go.
 | **3** | Admin member approval + login refusals | ID-A05, ID-A08, AD-A01 | **Tests written** (red until implemented) |
 | **4** | Catalog admin HTTP (if not merged) + archived not bookable | SC-A05–SC-A14, SC-A12 | **Tests written** (red until implemented; SC-A12 also in `bookSpace.test.js`) |
 | **5** | Recurrence + reminder job | BK-A15, NT-A06 | **Tests written** (red until implemented) |
-| **6** | Vitest critical UI smoke | Login, list spaces, book form (when UI ready) | Front regression |
+| **6** | Vitest critical UI smoke | Login (already green), SC-A01 list spaces, BK-A01 book form, BK-A16 my bookings | **Tests written** (red until UI implemented) |
 
 ### Suggested red-green rhythm (Wave 1)
 
