@@ -189,3 +189,81 @@ jobs:
       - name: Build
         if: needs.changes.outputs.web == 'true'
         run: npm run build
+
+  # CD: build + push images to GHCR, then optional deploy hooks.
+  deliver:
+    name: deliver
+    needs: [commitlint, api, web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REGISTRY: ghcr.io
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push API image
+        env:
+          TAG_SHA: ${{ github.sha }}
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          IMAGE_API="${REGISTRY}/${OWNER}/lesl-coworkspace-api"
+          SHORT_SHA="${TAG_SHA:0:7}"
+          docker build \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            -t "${IMAGE_API}:latest" \
+            -t "${IMAGE_API}:${SHORT_SHA}" \
+            ./apps/api
+          docker push "${IMAGE_API}:latest"
+          docker push "${IMAGE_API}:${SHORT_SHA}"
+          echo "Pushed ${IMAGE_API}:latest and :${SHORT_SHA}"
+
+      - name: Build and push front image
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL || '/api' }}
+          TAG_SHA: ${{ github.sha }}
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          IMAGE_FRONT="${REGISTRY}/${OWNER}/lesl-coworkspace-front"
+          SHORT_SHA="${TAG_SHA:0:7}"
+          docker build \
+            --build-arg "VITE_API_URL=${VITE_API_URL}" \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            -t "${IMAGE_FRONT}:latest" \
+            -t "${IMAGE_FRONT}:${SHORT_SHA}" \
+            ./apps/web
+          docker push "${IMAGE_FRONT}:latest"
+          docker push "${IMAGE_FRONT}:${SHORT_SHA}"
+          echo "Pushed ${IMAGE_FRONT}:latest and :${SHORT_SHA}"
+
+      - name: Trigger API deploy hook
+        env:
+          DEPLOY_HOOK_API: ${{ secrets.DEPLOY_HOOK_API }}
+        run: |
+          if [ -z "$DEPLOY_HOOK_API" ]; then
+            echo "DEPLOY_HOOK_API not set; skipping API deploy hook."
+            exit 0
+          fi
+          curl -fsS -X POST "$DEPLOY_HOOK_API"
+          echo "API deploy hook triggered."
+
+      - name: Trigger front deploy hook
+        env:
+          DEPLOY_HOOK_FRONT: ${{ secrets.DEPLOY_HOOK_FRONT }}
+        run: |
+          if [ -z "$DEPLOY_HOOK_FRONT" ]; then
+            echo "DEPLOY_HOOK_FRONT not set; skipping front deploy hook."
+            exit 0
+          fi
+          curl -fsS -X POST "$DEPLOY_HOOK_FRONT"
+          echo "Front deploy hook triggered."

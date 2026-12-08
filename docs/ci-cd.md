@@ -24,7 +24,7 @@ File: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
 | Event | Branches | Effect |
 |---|---|---|
 | `pull_request` | targeting `main` | Runs CI (PR checks) |
-| `push` | on `main` | Re-runs CI after merge |
+| `push` | on `main` | Re-runs CI after merge, then `deliver` (CD) |
 
 ### Jobs
 
@@ -38,6 +38,7 @@ File: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
 | `commitlint` | Always → root `npm ci --ignore-scripts` → Conventional Commits on the PR range (`base`…`head`), or `--last` on push to `main` |
 | `api` | Always reports; full pipeline only if API paths changed → Postgres 16 → `npm ci` → Prisma → lint → format → Jest |
 | `web` | Always reports; full pipeline only if web paths changed → lint → format → Vitest → Vite build |
+| `deliver` | **Push to `main` only** (after green CI) → Docker builds + optional deploy hooks — see §3 |
 
 #### Path filters
 
@@ -58,11 +59,45 @@ Runs in parallel with CI. Require the `gitleaks` check in the branch ruleset alo
 
 ### Failure rule
 
-If a job fails, the PR cannot be merged (see §3). Fix on the branch and push again: CI re-runs.
+If a job fails, the PR cannot be merged (see §4). Fix on the branch and push again: CI re-runs.
 
 ---
 
-## 3. Branch protection (`main`)
+## 3. CD — `deliver` (push to `main`)
+
+After a green CI run on **`push` to `main`**, the `deliver` job builds production Docker images, pushes them to **GitHub Packages (GHCR)**, and optionally triggers external deploy hooks.
+
+| Step | Behaviour |
+|---|---|
+| Login GHCR | `GITHUB_TOKEN` + `packages: write` |
+| Build + push API | `ghcr.io/<owner>/lesl-coworkspace-api` → tags `latest` and short SHA |
+| Build + push front | `ghcr.io/<owner>/lesl-coworkspace-front` (build-arg `VITE_API_URL`) → same tags |
+| Deploy hooks | `POST` to hook URLs if the secrets are set; otherwise skip (job still green) |
+
+Images appear under the repo **Packages** tab after the first successful `deliver` run.  
+Pull example (private package → authenticate first):
+
+```bash
+echo "$GITHUB_TOKEN" | docker login ghcr.io -u USERNAME --password-stdin
+docker pull ghcr.io/elodie-boweren/lesl-coworkspace-api:latest
+docker pull ghcr.io/elodie-boweren/lesl-coworkspace-front:latest
+```
+
+`deliver` is **not** a required PR check (it only runs after merge on `main`).
+
+### Repository settings (optional)
+
+| Kind | Name | Usage |
+|---|---|---|
+| Variable | `VITE_API_URL` | Injected at web image build time (default `/api` if unset) |
+| Secret | `DEPLOY_HOOK_API` | HTTP deploy hook for the API host (Render, Fly, etc.) |
+| Secret | `DEPLOY_HOOK_FRONT` | HTTP deploy hook for the frontend host |
+
+Configure under **Settings → Secrets and variables → Actions**. Leave the secrets empty until a host is ready — CI/CD still passes (images are still pushed to GHCR).
+
+---
+
+## 4. Branch protection (`main`)
 
 Team rule: **no direct pushes to `main`**. Everything goes through a PR.
 
@@ -90,7 +125,7 @@ None in normal use. For an emergency (demo hotfix), document it in the PR and re
 
 ---
 
-## 4. Contribution workflow
+## 5. Contribution workflow
 
 ```text
 main (protected)
@@ -116,15 +151,17 @@ main (protected)
 
 ---
 
-## 5. One-time activation checklist
+## 6. One-time activation checklist
 
 Do this once on the GitHub repository (owner / admin):
 
 - [ ] Push `.github/workflows/ci.yml` and this file via a PR
 - [ ] Confirm the workflow appears under **Actions** and goes green (`commitlint`, `api`, `web`, `gitleaks`)
-- [ ] Enable / update branch protection on `main` (§3)
+- [ ] Enable / update branch protection on `main` (§4)
 - [ ] Select the exact status checks in the ruleset (GitHub lists them after at least one successful run); remove obsolete `ci` if present
 - [ ] Smoke-test: direct push to `main` → **rejected**; PR without review / red CI → **merge blocked**
+- [ ] After first green `deliver` on `main`, confirm `lesl-coworkspace-api` and `lesl-coworkspace-front` under **Packages**
+- [ ] (Optional) Set Actions variable `VITE_API_URL` and secrets `DEPLOY_HOOK_API` / `DEPLOY_HOOK_FRONT` (§3)
 
 Useful command (after `gh auth login`) to list rulesets:
 
@@ -134,11 +171,10 @@ gh api repos/elodie-boweren/-lesL-coworkspace/rulesets
 
 ---
 
-## 6. Planned follow-ups (outside immediate MVP)
+## 7. Planned follow-ups (outside immediate MVP)
 
 - Docker / Compose job (Postgres + Mailpit) for broader integration tests
 - Notifications (Slack / Google Chat) on pipeline failure
 - Preview environment (optional)
-- Build / push container images (CD)
 
-These are not required to close the “branch protection” ticket.
+These are not required to close the CD ticket.
