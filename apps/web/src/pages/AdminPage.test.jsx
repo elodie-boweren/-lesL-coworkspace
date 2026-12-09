@@ -19,9 +19,7 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
         return Promise.resolve(jsonResponse(PENDING));
       }
       if (String(url).includes('/admin/dashboard')) {
-        return Promise.resolve(
-          jsonResponse({ todayBookingsCount: 0, weeklyOccupancyRate: 0 }),
-        );
+        return Promise.resolve(jsonResponse({ todayBookingsCount: 0, weeklyOccupancyRate: 0 }));
       }
       return Promise.resolve(jsonResponse({}));
     });
@@ -31,27 +29,24 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
     expect(await screen.findByText('pending@example.com')).toBeInTheDocument();
     expect(screen.getByText(/Camille Durand/i)).toBeInTheDocument();
 
-    const listCall = fetchMock.mock.calls.find(([url]) =>
-      String(url).includes('/admin/members'),
-    );
+    const listCall = fetchMock.mock.calls.find(([url]) => String(url).includes('/admin/members'));
     expect(listCall?.[0]).toMatch(/status=PENDING_APPROVAL/);
     expect(listCall?.[1].headers.Authorization).toBe('Bearer test-token');
   });
 
   it('approves a pending member from the list', async () => {
     const fetchMock = vi.fn().mockImplementation((url, options) => {
-      if (String(url).includes('/admin/members') && (!options || options.method === 'GET' || !options.method)) {
+      if (
+        String(url).includes('/admin/members') &&
+        (!options || options.method === 'GET' || !options.method)
+      ) {
         return Promise.resolve(jsonResponse(PENDING));
       }
       if (String(url).includes('/approve') && options?.method === 'POST') {
-        return Promise.resolve(
-          jsonResponse({ id: 'm-pending', accountStatus: 'ACTIVE' }),
-        );
+        return Promise.resolve(jsonResponse({ id: 'm-pending', accountStatus: 'ACTIVE' }));
       }
       if (String(url).includes('/admin/dashboard')) {
-        return Promise.resolve(
-          jsonResponse({ todayBookingsCount: 0, weeklyOccupancyRate: 0 }),
-        );
+        return Promise.resolve(jsonResponse({ todayBookingsCount: 0, weeklyOccupancyRate: 0 }));
       }
       return Promise.resolve(jsonResponse({}));
     });

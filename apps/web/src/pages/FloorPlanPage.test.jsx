@@ -67,7 +67,10 @@ describe('FloorPlanPage book form (acceptance BK-A01)', () => {
 
   it('posts a booking and confirms success', async () => {
     const fetchMock = vi.fn().mockImplementation((url, options) => {
-      if (String(url).includes('/spaces') && (!options || options.method === 'GET' || !options.method)) {
+      if (
+        String(url).includes('/spaces') &&
+        (!options || options.method === 'GET' || !options.method)
+      ) {
         return Promise.resolve(jsonResponse(SPACES));
       }
       if (String(url) === '/api/bookings' && options?.method === 'POST') {
@@ -113,7 +116,10 @@ describe('FloorPlanPage book form (acceptance BK-A01)', () => {
 
   it('shows a conflict when the slot is already taken', async () => {
     const fetchMock = vi.fn().mockImplementation((url, options) => {
-      if (String(url).includes('/spaces') && (!options || options.method === 'GET' || !options.method)) {
+      if (
+        String(url).includes('/spaces') &&
+        (!options || options.method === 'GET' || !options.method)
+      ) {
         return Promise.resolve(jsonResponse(SPACES));
       }
       if (String(url) === '/api/bookings' && options?.method === 'POST') {
