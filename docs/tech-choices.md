@@ -11,6 +11,7 @@ Complète [`DOMAIN.md`](./DOMAIN.md) (métier) et [`ci-cd.md`](./ci-cd.md) (Git 
 |---|---|---|
 | Front | React + Vite | Standard équipe, SPA rapide pour plan + calendrier |
 | API | Node.js + Fastify | Léger, schémas JSON, plugins ; déjà amorcé dans `apps/api` |
+| API docs | `@fastify/swagger` + `@fastify/swagger-ui` | OpenAPI UI at `/docs` (JSON at `/docs/json`) |
 | Données | PostgreSQL 16 + Prisma *(à venir)* | Contraintes réelles (exclusion GiST pour BK-03), SQL mature |
 | Auth | JWT + mots de passe hashés | Compte activé **par l’admin** (pas de vérif email membre) |
 | Email | Nodemailer + Mailpit (Docker) | MVP : notif admin (nouvel inscrit) + confirmation / rappel 24h / annulation résa |

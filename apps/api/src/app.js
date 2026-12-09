@@ -1,5 +1,6 @@
 const Fastify = require('fastify');
 const healthRoutes = require('./shared/http/health');
+const { registerOpenApi } = require('./shared/http/openapi');
 const devEmailRoutes = require('./notification/http/devEmails');
 const authRoutes = require('./identity/http/authRoutes');
 const catalogRoutes = require('./catalog/http/catalogRoutes');
@@ -26,6 +27,7 @@ function buildApp(options = {}) {
   registerIdentity(app, { eventBus, ...identity });
   registerCatalog(app, catalog);
 
+  app.register(registerOpenApi);
   app.register(healthRoutes);
   app.register(devEmailRoutes);
   app.register(authRoutes);
