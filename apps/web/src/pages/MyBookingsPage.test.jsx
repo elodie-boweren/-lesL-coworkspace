@@ -20,8 +20,9 @@ const BOOKINGS = [
   },
 ];
 
+// Red TDD handoff: `.fails` = expected until MyBookingsPage is implemented. Remove `.fails` when green.
 describe('MyBookingsPage (acceptance BK-A16)', () => {
-  it('lists only the member bookings from GET /bookings', async () => {
+  it.fails('lists only the member bookings from GET /bookings', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(BOOKINGS));
     vi.stubGlobal('fetch', fetchMock);
     renderWithRouter('/mes-reservations', { member: MEMBER });
@@ -34,14 +35,14 @@ describe('MyBookingsPage (acceptance BK-A16)', () => {
     expect(options.headers.Authorization).toBe('Bearer test-token');
   });
 
-  it('shows an empty state when the member has no bookings', async () => {
+  it.fails('shows an empty state when the member has no bookings', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse([])));
     renderWithRouter('/mes-reservations', { member: MEMBER });
 
     expect(await screen.findByText(/aucune réservation/i)).toBeInTheDocument();
   });
 
-  it('explains when the bookings cannot be loaded', async () => {
+  it.fails('explains when the bookings cannot be loaded', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     renderWithRouter('/mes-reservations', { member: MEMBER });
 

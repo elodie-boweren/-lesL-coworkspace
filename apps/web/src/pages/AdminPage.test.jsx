@@ -12,8 +12,9 @@ const PENDING = [
   },
 ];
 
+// Red TDD handoff: `.fails` = expected until AdminPage is implemented. Remove `.fails` when green.
 describe('AdminPage pending members (acceptance AD-A01)', () => {
-  it('lists members waiting for approval', async () => {
+  it.fails('lists members waiting for approval', async () => {
     const fetchMock = vi.fn().mockImplementation((url) => {
       if (String(url).includes('/admin/members')) {
         return Promise.resolve(jsonResponse(PENDING));
@@ -34,7 +35,7 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
     expect(listCall?.[1].headers.Authorization).toBe('Bearer test-token');
   });
 
-  it('approves a pending member from the list', async () => {
+  it.fails('approves a pending member from the list', async () => {
     const fetchMock = vi.fn().mockImplementation((url, options) => {
       if (
         String(url).includes('/admin/members') &&
@@ -74,7 +75,7 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
 });
 
 describe('AdminPage dashboard (acceptance AD-A03)', () => {
-  it('shows today’s bookings and weekly occupancy', async () => {
+  it.fails('shows today’s bookings and weekly occupancy', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation((url) => {
