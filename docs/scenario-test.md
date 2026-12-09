@@ -3,7 +3,7 @@
 Parcours bout-en-bout pour la démo / recette MVP.  
 Prérequis : Docker (Postgres + Mailpit), API démarrée, seed chargé.
 
-Voir aussi [`use-cases.md`](./use-cases.md) (fiches UC) et [`DOMAIN.md`](./DOMAIN.md) (règles BK / ID).
+Voir aussi [`use-cases.md`](./use-cases.md) (fiches UC), [`DOMAIN.md`](./DOMAIN.md) (règles BK / ID) et le cahier de recette EN [`acceptance-test-plan.md`](./acceptance-test-plan.md) (checklist QA + vagues TDD).
 
 ---
 
@@ -75,9 +75,10 @@ Pas d’email de vérif de compte ni de reset password au MVP.
 
 ---
 
-## 5. Automatisation (plus tard)
+## 5. Automatisation
 
-- API : Jest + Supertest sur conflits (BK-03) et auth  
+- API : **Jest** · Web : **Vitest**  
+- Backlog détaillé et statuts → [`acceptance-test-plan.md`](./acceptance-test-plan.md) §8  
 - Ce document reste le **scénario manuel / démo** de référence  
 
 Cocher les étapes lors de la répétition soutenance (J10).
