@@ -111,9 +111,7 @@ describe('BookRecurringSlot (acceptance BK-A15)', () => {
         code: 'SLOT_ALREADY_BOOKED',
       }),
     ]);
-    expect(saved.some((b) => b.timeSlot.start.toISOString().startsWith('2027-03-15'))).toBe(
-      false,
-    );
+    expect(saved.some((b) => b.timeSlot.start.toISOString().startsWith('2027-03-15'))).toBe(false);
   });
 
   it('rejects a series longer than 3 months', async () => {

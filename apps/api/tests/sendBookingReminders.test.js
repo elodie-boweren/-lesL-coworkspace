@@ -1,6 +1,4 @@
-const {
-  createSendBookingReminders,
-} = require('../src/booking/application/sendBookingReminders');
+const { createSendBookingReminders } = require('../src/booking/application/sendBookingReminders');
 const { Booking } = require('../src/booking/domain/booking');
 const { TimeSlot } = require('../src/booking/domain/timeSlot');
 const { bookingReminderEmail } = require('../src/notification/application/mailTemplates');
@@ -42,9 +40,7 @@ describe('SendBookingReminders (acceptance NT-A06)', () => {
     const sendBookingReminders = createSendBookingReminders({
       bookingRepository: {
         async findConfirmedStartingBetween(from, to) {
-          return [tomorrow, later].filter(
-            (b) => b.timeSlot.start >= from && b.timeSlot.start < to,
-          );
+          return [tomorrow, later].filter((b) => b.timeSlot.start >= from && b.timeSlot.start < to);
         },
       },
       memberDirectory: {
