@@ -4,8 +4,6 @@ const acceptanceRedSpecs = [
   'authAdminRoutes\\.test\\.js',
   'bookRecurringSlot\\.test\\.js',
   'bookingRecurringRoutes\\.test\\.js',
-  'bookingRoutes\\.test\\.js',
-  'cancelBooking\\.test\\.js',
   'catalogAdminRoutes\\.test\\.js',
   'createEquipment\\.test\\.js',
   'createSpace\\.test\\.js',
@@ -16,7 +14,6 @@ const acceptanceRedSpecs = [
   'memberStatusRoutes\\.test\\.js',
   'onRegistrationApproved\\.test\\.js',
   'reportingRoutes\\.test\\.js',
-  'rescheduleBooking\\.test\\.js',
   'sendBookingReminders\\.test\\.js',
 ];
 

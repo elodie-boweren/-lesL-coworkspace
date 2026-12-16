@@ -157,7 +157,7 @@ Work **one wave at a time**. Update §2–§6 Status as you go.
 |---|---|---|---|
 | **0** | This document + baseline green | — | Shared checklist |
 | **1** | `BookSpace` use case + `POST /bookings` | BK-A01, BK-A06, BK-A07, BK-A08 | **Implemented** (`bookSpace` + `POST /bookings` green) |
-| **2** | `CancelBooking` + `RescheduleBooking` + routes | BK-A09–BK-A14 | **Tests written** (red until implemented) |
+| **2** | `CancelBooking` + `RescheduleBooking` + routes | BK-A09–BK-A14 | **Implemented** (cancel + reschedule + HTTP green) |
 | **3** | Admin member approval + login refusals | ID-A05, ID-A08, AD-A01 | **Tests written** (red until implemented) |
 | **4** | Catalog admin HTTP (if not merged) + archived not bookable | SC-A05–SC-A14, SC-A12 | **Tests written** (red until implemented; SC-A12 also in `bookSpace.test.js`) |
 | **5** | Recurrence + reminder job | BK-A15, NT-A06 | **Tests written** (red until implemented) |

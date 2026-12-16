@@ -9,8 +9,6 @@ module.exports = {
     '**/tests/authAdminRoutes.test.js',
     '**/tests/bookRecurringSlot.test.js',
     '**/tests/bookingRecurringRoutes.test.js',
-    '**/tests/bookingRoutes.test.js',
-    '**/tests/cancelBooking.test.js',
     '**/tests/catalogAdminRoutes.test.js',
     '**/tests/createEquipment.test.js',
     '**/tests/createSpace.test.js',
@@ -21,7 +19,6 @@ module.exports = {
     '**/tests/memberStatusRoutes.test.js',
     '**/tests/onRegistrationApproved.test.js',
     '**/tests/reportingRoutes.test.js',
-    '**/tests/rescheduleBooking.test.js',
     '**/tests/sendBookingReminders.test.js',
   ],
 };

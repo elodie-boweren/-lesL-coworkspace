@@ -5,6 +5,8 @@ const {
 } = require('../identity/infrastructure/prismaMemberRepository');
 const { createPrismaSpaceRepository } = require('../catalog/infrastructure/prismaSpaceRepository');
 const { createBookSpace } = require('./application/bookSpace');
+const { createCancelBooking } = require('./application/cancelBooking');
+const { createRescheduleBooking } = require('./application/rescheduleBooking');
 
 function createMemberDirectory(memberRepository) {
   return {
@@ -45,16 +47,23 @@ function registerBooking(app, { eventBus, ...overrides } = {}) {
     overrides.spaceDirectory ??
     createSpaceDirectory(overrides.spaceRepository ?? createPrismaSpaceRepository(prisma));
   const now = overrides.now ?? (() => new Date());
+  const bus = eventBus ?? app.eventBus;
+
+  const deps = {
+    bookingRepository,
+    memberDirectory,
+    spaceDirectory,
+    eventBus: bus,
+    now,
+  };
 
   app.decorate('booking', {
     bookSpace: createBookSpace({
-      bookingRepository,
-      memberDirectory,
-      spaceDirectory,
-      eventBus: eventBus ?? app.eventBus,
-      now,
+      ...deps,
       idGenerator: overrides.idGenerator,
     }),
+    cancelBooking: createCancelBooking(deps),
+    rescheduleBooking: createRescheduleBooking(deps),
   });
 }
 

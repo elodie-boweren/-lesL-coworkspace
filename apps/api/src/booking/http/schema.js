@@ -6,4 +6,14 @@ const createBookingBody = z.object({
   endsAt: z.string().min(1, { error: 'Date de fin requise.' }),
 });
 
-module.exports = { createBookingBody };
+const bookingIdParams = z.object({
+  id: z.uuid({ error: 'Identifiant de réservation invalide.' }),
+});
+
+const rescheduleBookingBody = z.object({
+  startsAt: z.string().min(1, { error: 'Date de début requise.' }),
+  endsAt: z.string().min(1, { error: 'Date de fin requise.' }),
+  spaceId: z.uuid({ error: 'Identifiant d’espace invalide.' }).optional(),
+});
+
+module.exports = { createBookingBody, bookingIdParams, rescheduleBookingBody };
