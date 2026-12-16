@@ -57,6 +57,26 @@ class ModificationDeadlinePassedError extends DomainError {
     );
   }
 }
+class MemberCannotBookError extends DomainError {
+  constructor() {
+    super('MEMBER_CANNOT_BOOK', 'Seuls les comptes actifs peuvent réserver un espace.');
+  }
+}
+class SpaceNotBookableError extends DomainError {
+  constructor() {
+    super('SPACE_NOT_BOOKABLE', 'Cet espace n’est plus disponible à la réservation.');
+  }
+}
+class SpaceNotFoundError extends DomainError {
+  constructor() {
+    super('SPACE_NOT_FOUND', 'Espace introuvable.');
+  }
+}
+class BookingNotFoundError extends DomainError {
+  constructor() {
+    super('BOOKING_NOT_FOUND', 'Réservation introuvable.');
+  }
+}
 
 module.exports = {
   InvalidTimeSlotError,
@@ -69,4 +89,8 @@ module.exports = {
   BookingNotOwnedError,
   BookingAlreadyCancelledError,
   ModificationDeadlinePassedError,
+  MemberCannotBookError,
+  SpaceNotBookableError,
+  SpaceNotFoundError,
+  BookingNotFoundError,
 };

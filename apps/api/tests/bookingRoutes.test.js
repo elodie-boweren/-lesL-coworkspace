@@ -4,6 +4,7 @@ const { TimeSlot } = require('../src/booking/domain/timeSlot');
 const {
   createInMemoryBookingRepository,
 } = require('../src/booking/infrastructure/inMemoryBookingRepository');
+const { createMemoryEmailSender } = require('../src/notification/infrastructure/memoryEmailSender');
 
 const at = (time, day = '2027-03-15') => `${day}T${time}:00+01:00`;
 const NOW = new Date(at('08:00'));
@@ -23,6 +24,7 @@ describe('booking HTTP routes', () => {
   beforeAll(async () => {
     bookingRepository = createInMemoryBookingRepository();
     app = buildApp({
+      emailSender: createMemoryEmailSender(),
       booking: {
         bookingRepository,
         memberDirectory: {

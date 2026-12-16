@@ -8,7 +8,6 @@ module.exports = {
     '**/tests/approveRegistration.test.js',
     '**/tests/authAdminRoutes.test.js',
     '**/tests/bookRecurringSlot.test.js',
-    '**/tests/bookSpace.test.js',
     '**/tests/bookingRecurringRoutes.test.js',
     '**/tests/bookingRoutes.test.js',
     '**/tests/cancelBooking.test.js',

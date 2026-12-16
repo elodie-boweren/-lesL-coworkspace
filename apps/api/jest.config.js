@@ -3,7 +3,6 @@ const acceptanceRedSpecs = [
   'approveRegistration\\.test\\.js',
   'authAdminRoutes\\.test\\.js',
   'bookRecurringSlot\\.test\\.js',
-  'bookSpace\\.test\\.js',
   'bookingRecurringRoutes\\.test\\.js',
   'bookingRoutes\\.test\\.js',
   'cancelBooking\\.test\\.js',

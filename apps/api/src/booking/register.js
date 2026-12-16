@@ -1,0 +1,61 @@
+const { prisma } = require('../shared/prisma');
+const { createPrismaBookingRepository } = require('./infrastructure/prismaBookingRepository');
+const {
+  createPrismaMemberRepository,
+} = require('../identity/infrastructure/prismaMemberRepository');
+const { createPrismaSpaceRepository } = require('../catalog/infrastructure/prismaSpaceRepository');
+const { createBookSpace } = require('./application/bookSpace');
+
+function createMemberDirectory(memberRepository) {
+  return {
+    async findById(id) {
+      const member = await memberRepository.findById(id);
+      if (!member) return null;
+      return {
+        id: member.id,
+        email: member.email.value,
+        firstName: member.firstName,
+        lastName: member.lastName,
+        accountStatus: member.accountStatus,
+      };
+    },
+  };
+}
+
+function createSpaceDirectory(spaceRepository) {
+  return {
+    async findById(id) {
+      const space = await spaceRepository.findById(id);
+      if (!space) return null;
+      return {
+        id: space.id,
+        name: space.name,
+        isArchived: space.isArchived,
+      };
+    },
+  };
+}
+
+function registerBooking(app, { eventBus, ...overrides } = {}) {
+  const bookingRepository = overrides.bookingRepository ?? createPrismaBookingRepository(prisma);
+  const memberDirectory =
+    overrides.memberDirectory ??
+    createMemberDirectory(overrides.memberRepository ?? createPrismaMemberRepository(prisma));
+  const spaceDirectory =
+    overrides.spaceDirectory ??
+    createSpaceDirectory(overrides.spaceRepository ?? createPrismaSpaceRepository(prisma));
+  const now = overrides.now ?? (() => new Date());
+
+  app.decorate('booking', {
+    bookSpace: createBookSpace({
+      bookingRepository,
+      memberDirectory,
+      spaceDirectory,
+      eventBus: eventBus ?? app.eventBus,
+      now,
+      idGenerator: overrides.idGenerator,
+    }),
+  });
+}
+
+module.exports = { registerBooking };
