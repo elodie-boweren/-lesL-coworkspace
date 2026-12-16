@@ -1,7 +1,11 @@
 const { EmailAddress } = require('./emailAddress');
 const { Role } = require('./role');
 const { AccountStatus } = require('./accountStatus');
-const { AccountNotActiveError, EmailAlreadyVerifiedError } = require('./errors');
+const {
+  AccountNotActiveError,
+  EmailAlreadyVerifiedError,
+  InvalidAccountStatusError,
+} = require('./errors');
 
 class Member {
   constructor({ id, email, passwordHash, role, accountStatus, firstName = null, lastName = null }) {
@@ -32,6 +36,16 @@ class Member {
       throw new EmailAlreadyVerifiedError();
     }
     this.accountStatus = AccountStatus.PENDING_APPROVAL;
+  }
+
+  /** ID-05: admin approves a registration waiting for validation. */
+  approve() {
+    if (this.accountStatus !== AccountStatus.PENDING_APPROVAL) {
+      throw new InvalidAccountStatusError(
+        'Seuls les comptes en attente d’approbation peuvent être validés.',
+      );
+    }
+    this.accountStatus = AccountStatus.ACTIVE;
   }
 
   /** ID-03: only ACTIVE members can log in. */

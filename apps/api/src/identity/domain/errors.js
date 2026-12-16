@@ -35,6 +35,16 @@ class EmailAlreadyVerifiedError extends DomainError {
     super('EMAIL_ALREADY_VERIFIED', 'Cette adresse e-mail est déjà confirmée.');
   }
 }
+class InvalidAccountStatusError extends DomainError {
+  constructor(message = 'Le statut du compte ne permet pas cette action.') {
+    super('INVALID_ACCOUNT_STATUS', message);
+  }
+}
+class MemberNotFoundError extends DomainError {
+  constructor() {
+    super('MEMBER_NOT_FOUND', 'Membre introuvable.');
+  }
+}
 
 module.exports = {
   InvalidEmailError,
@@ -43,4 +53,6 @@ module.exports = {
   AccountNotActiveError,
   InvalidTokenError,
   EmailAlreadyVerifiedError,
+  InvalidAccountStatusError,
+  MemberNotFoundError,
 };

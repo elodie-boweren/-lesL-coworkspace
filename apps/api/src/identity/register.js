@@ -9,6 +9,8 @@ const { createCryptoTokenGenerator } = require('./infrastructure/cryptoTokenGene
 const { createRegisterMember } = require('./application/registerMember');
 const { createVerifyEmail } = require('./application/verifyEmail');
 const { createLogIn } = require('./application/logIn');
+const { createApproveRegistration } = require('./application/approveRegistration');
+const { createListMembers } = require('./application/listMembers');
 
 function registerIdentity(app, { eventBus, ...overrides } = {}) {
   const memberRepository = overrides.memberRepository ?? createPrismaMemberRepository(prisma);
@@ -34,6 +36,14 @@ function registerIdentity(app, { eventBus, ...overrides } = {}) {
     }
   });
 
+  app.decorate('requireAdmin', async (request, reply) => {
+    if (request.user?.role !== 'ADMIN') {
+      return reply
+        .code(403)
+        .send({ code: 'FORBIDDEN', message: 'Accès réservé aux administrateurs.' });
+    }
+  });
+
   const deps = {
     memberRepository,
     authTokenRepository,
@@ -50,6 +60,11 @@ function registerIdentity(app, { eventBus, ...overrides } = {}) {
     }),
     verifyEmail: createVerifyEmail(deps),
     logIn: createLogIn(deps),
+    approveRegistration: createApproveRegistration({
+      memberRepository,
+      eventBus,
+    }),
+    listMembers: createListMembers({ memberRepository }),
   });
 }
 

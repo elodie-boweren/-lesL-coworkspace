@@ -6,15 +6,16 @@ const DESK_COUNT = 50;
 
 const EQUIPMENT_LABELS = ['Vidéoprojecteur', 'Écran', 'Tableau blanc', 'Visioconférence'];
 
+// Meeting rooms aligned with the floor-plan wireframe (Alpha → Delta).
 const MEETING_ROOMS = [
-  { name: 'Salle Ada', capacity: 4, equipment: ['Écran', 'Tableau blanc'] },
-  { name: 'Salle Grace', capacity: 6, equipment: ['Écran', 'Visioconférence'] },
-  { name: 'Salle Hedy', capacity: 8, equipment: ['Vidéoprojecteur', 'Tableau blanc'] },
+  { name: 'Salle Alpha', capacity: 8, equipment: ['Écran', 'Tableau blanc'] },
+  { name: 'Salle Beta', capacity: 4, equipment: ['Tableau blanc'] },
   {
-    name: 'Salle Margaret',
+    name: 'Salle Gamma',
     capacity: 12,
-    equipment: ['Vidéoprojecteur', 'Écran', 'Tableau blanc', 'Visioconférence'],
+    equipment: ['Vidéoprojecteur', 'Écran', 'Tableau blanc'],
   },
+  { name: 'Salle Delta', capacity: 6, equipment: ['Écran'] },
 ];
 
 // Zero-padded so that alphabetical order matches numeric order ("Poste 02" < "Poste 10")

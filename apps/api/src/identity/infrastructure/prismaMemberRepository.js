@@ -41,6 +41,17 @@ function createPrismaMemberRepository(prisma) {
         data: { accountStatus: m.accountStatus, firstName: m.firstName, lastName: m.lastName },
       });
     },
+    async findByAccountStatus(accountStatus) {
+      const rows = await prisma.member.findMany({
+        where: { accountStatus },
+        orderBy: { email: 'asc' },
+      });
+      return rows.map(toDomain);
+    },
+    async findAll() {
+      const rows = await prisma.member.findMany({ orderBy: { email: 'asc' } });
+      return rows.map(toDomain);
+    },
   };
 }
 
