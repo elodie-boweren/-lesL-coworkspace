@@ -20,7 +20,54 @@ function requestedByFromUser(user) {
   };
 }
 
+function toListedBookingResponse(item) {
+  return {
+    id: item.id,
+    memberId: item.memberId,
+    spaceId: item.spaceId,
+    spaceName: item.spaceName,
+    startsAt: item.startsAt.toISOString(),
+    endsAt: item.endsAt.toISOString(),
+    status: item.status,
+    visibility: item.visibility,
+    title: item.title,
+  };
+}
+
 async function bookingRoutes(app) {
+  app.get(
+    '/bookings',
+    {
+      onRequest: [app.authenticate],
+      schema: {
+        tags: ['Booking'],
+        summary: 'List my bookings',
+        security: [{ bearerAuth: [] }],
+        response: {
+          200: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string' },
+                memberId: { type: 'string' },
+                spaceId: { type: 'string' },
+                spaceName: { type: ['string', 'null'] },
+                startsAt: { type: 'string' },
+                endsAt: { type: 'string' },
+                status: { type: 'string' },
+              },
+            },
+          },
+        },
+      },
+    },
+    async (request) => {
+      const bookings = await app.booking.listMyBookings({ memberId: request.user.sub });
+      return bookings.map(toListedBookingResponse);
+    },
+  );
+
   app.post(
     '/bookings',
     {

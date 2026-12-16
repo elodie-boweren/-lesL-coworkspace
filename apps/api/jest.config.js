@@ -7,8 +7,6 @@ const acceptanceRedSpecs = [
   'createSpace\\.test\\.js',
   'deactivateMember\\.test\\.js',
   'getDashboard\\.test\\.js',
-  'listBookingsRoutes\\.test\\.js',
-  'listMyBookings\\.test\\.js',
   'memberStatusRoutes\\.test\\.js',
   'onRegistrationApproved\\.test\\.js',
   'reportingRoutes\\.test\\.js',

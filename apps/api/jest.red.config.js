@@ -12,8 +12,6 @@ module.exports = {
     '**/tests/createSpace.test.js',
     '**/tests/deactivateMember.test.js',
     '**/tests/getDashboard.test.js',
-    '**/tests/listBookingsRoutes.test.js',
-    '**/tests/listMyBookings.test.js',
     '**/tests/memberStatusRoutes.test.js',
     '**/tests/onRegistrationApproved.test.js',
     '**/tests/reportingRoutes.test.js',

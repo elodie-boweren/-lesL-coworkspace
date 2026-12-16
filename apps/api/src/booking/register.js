@@ -7,6 +7,7 @@ const { createPrismaSpaceRepository } = require('../catalog/infrastructure/prism
 const { createBookSpace } = require('./application/bookSpace');
 const { createCancelBooking } = require('./application/cancelBooking');
 const { createRescheduleBooking } = require('./application/rescheduleBooking');
+const { createListMyBookings } = require('./application/listMyBookings');
 
 function createMemberDirectory(memberRepository) {
   return {
@@ -64,6 +65,10 @@ function registerBooking(app, { eventBus, ...overrides } = {}) {
     }),
     cancelBooking: createCancelBooking(deps),
     rescheduleBooking: createRescheduleBooking(deps),
+    listMyBookings: createListMyBookings({
+      bookingRepository,
+      spaceDirectory,
+    }),
   });
 }
 
