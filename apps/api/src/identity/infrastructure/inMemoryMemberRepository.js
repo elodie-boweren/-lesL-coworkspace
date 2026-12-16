@@ -47,6 +47,14 @@ function createInMemoryMemberRepository(initialMembers = []) {
       rows.set(member.id, toRow(member));
     },
 
+    async findByAccountStatus(accountStatus) {
+      return [...rows.values()].filter((row) => row.accountStatus === accountStatus).map(toDomain);
+    },
+
+    async findAll() {
+      return [...rows.values()].map(toDomain);
+    },
+
     /** Test helper: list everything currently stored. */
     all() {
       return [...rows.values()].map(toDomain);

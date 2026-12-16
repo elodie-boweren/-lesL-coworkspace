@@ -23,6 +23,7 @@ async function registerOpenApi(app) {
         { name: 'Auth', description: 'Register, verify email, login' },
         { name: 'Catalog', description: 'Spaces and equipment (authenticated)' },
         { name: 'Booking', description: 'Book, cancel and reschedule spaces' },
+        { name: 'Admin', description: 'Admin-only member and operations endpoints' },
       ],
       components: {
         securitySchemes: {

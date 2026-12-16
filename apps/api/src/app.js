@@ -3,6 +3,7 @@ const healthRoutes = require('./shared/http/health');
 const { registerOpenApi } = require('./shared/http/openapi');
 const devEmailRoutes = require('./notification/http/devEmails');
 const authRoutes = require('./identity/http/authRoutes');
+const adminMemberRoutes = require('./identity/http/adminMemberRoutes');
 const catalogRoutes = require('./catalog/http/catalogRoutes');
 const { registerCatalog } = require('./catalog/register');
 const { registerBooking } = require('./booking/register');
@@ -35,6 +36,7 @@ function buildApp(options = {}) {
   app.register(healthRoutes);
   app.register(devEmailRoutes);
   app.register(authRoutes);
+  app.register(adminMemberRoutes);
   app.register(catalogRoutes);
   app.register(bookingRoutes);
 
