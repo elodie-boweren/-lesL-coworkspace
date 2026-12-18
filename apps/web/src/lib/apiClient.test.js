@@ -1,4 +1,11 @@
-import { ApiError, apiGet, apiPost, setAuthToken, setUnauthorizedHandler } from './apiClient.js';
+import {
+  ApiError,
+  apiDownload,
+  apiGet,
+  apiPost,
+  setAuthToken,
+  setUnauthorizedHandler,
+} from './apiClient.js';
 
 const jsonResponse = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -100,5 +107,27 @@ describe('apiClient', () => {
     expect(onUnauthorized).not.toHaveBeenCalled();
 
     setUnauthorizedHandler(null);
+  });
+
+  it('downloads a binary file and reads the attachment filename', async () => {
+    setAuthToken('jwt-123');
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('%PDF-1.4', {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': 'attachment; filename="reservations-2026-12-18.pdf"',
+        },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const file = await apiDownload('/admin/bookings/export', {
+      fallbackFilename: 'reservations.pdf',
+    });
+
+    expect(file.filename).toBe('reservations-2026-12-18.pdf');
+    expect(await file.blob.text()).toBe('%PDF-1.4');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer jwt-123');
   });
 });

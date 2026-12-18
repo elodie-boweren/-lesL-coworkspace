@@ -12,6 +12,7 @@ import {
   deactivateMember,
   deleteEquipment,
   detachEquipmentFromSpace,
+  exportBookingsPdf,
   fetchDashboard,
   listEquipment,
   listMembers,
@@ -70,6 +71,8 @@ export default function AdminPage() {
   const [spaceMessage, setSpaceMessage] = useState('');
   const [equipmentMessage, setEquipmentMessage] = useState('');
   const [modalMessage, setModalMessage] = useState('');
+  const [exportError, setExportError] = useState('');
+  const [exportPending, setExportPending] = useState(false);
 
   const dashboardQuery = useQuery({
     queryKey: ['admin', 'dashboard'],
@@ -400,6 +403,24 @@ export default function AdminPage() {
     );
   };
 
+  const handleExportPdf = async () => {
+    setExportError('');
+    setExportPending(true);
+    try {
+      const { blob, filename } = await exportBookingsPdf();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setExportError(adminErrorMessage(error));
+    } finally {
+      setExportPending(false);
+    }
+  };
+
   const renderSpaceRow = (space, { archived = false } = {}) => {
     const equipmentLabels =
       space.spaceType === 'MEETING_ROOM' && (space.equipment ?? []).length > 0
@@ -426,9 +447,19 @@ export default function AdminPage() {
 
   return (
     <section className={styles.page} aria-labelledby="admin-title">
-      <h1 id="admin-title" className={styles.title}>
-        Administration
-      </h1>
+      <div className={styles.titleRow}>
+        <h1 id="admin-title" className={styles.title}>
+          Administration
+        </h1>
+        <Button type="button" variant="secondary" onClick={handleExportPdf} disabled={exportPending}>
+          {exportPending ? 'Export…' : 'Exporter les réservations (PDF)'}
+        </Button>
+      </div>
+      {exportError && (
+        <p role="alert" className={styles.kpiError}>
+          {exportError}
+        </p>
+      )}
 
       <section className={styles.kpiRow} aria-label="Tableau de bord">
         <article className={styles.kpiCard}>

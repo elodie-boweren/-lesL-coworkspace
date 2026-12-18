@@ -64,6 +64,17 @@ function mockAdminFetches({
     if (path.includes('/admin/dashboard')) {
       return Promise.resolve(jsonResponse({ todayBookingsCount: 0, weeklyOccupancyRate: 0 }));
     }
+    if (path.includes('/admin/bookings/export')) {
+      return Promise.resolve(
+        new Response('%PDF-1.4', {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/pdf',
+            'Content-Disposition': 'attachment; filename="reservations-2026-12-18.pdf"',
+          },
+        }),
+      );
+    }
     return Promise.resolve(jsonResponse({}));
   });
 }
@@ -343,5 +354,33 @@ describe('AdminPage dashboard (acceptance AD-A03)', () => {
     expect(await within(dashboard).findByText('4')).toBeInTheDocument();
     expect(within(dashboard).getByText(/32[,.]0\s*%/)).toBeInTheDocument();
     expect(within(dashboard).getByText('0')).toBeInTheDocument();
+  });
+});
+
+describe('AdminPage bookings PDF export (acceptance AD-A04)', () => {
+  it('downloads the admin bookings PDF', async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockAdminFetches();
+    vi.stubGlobal('fetch', fetchMock);
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:pdf');
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    renderWithRouter('/admin', { member: ADMIN });
+
+    await user.click(
+      await screen.findByRole('button', { name: /exporter les réservations \(pdf\)/i }),
+    );
+
+    const exportCall = fetchMock.mock.calls.find(([url]) =>
+      String(url).includes('/admin/bookings/export'),
+    );
+    expect(exportCall?.[1].headers.Authorization).toBe('Bearer test-token');
+    expect(createObjectURL).toHaveBeenCalled();
+    expect(click).toHaveBeenCalled();
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:pdf');
+    createObjectURL.mockRestore();
+    revokeObjectURL.mockRestore();
+    click.mockRestore();
   });
 });

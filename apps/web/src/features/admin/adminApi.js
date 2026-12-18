@@ -1,9 +1,17 @@
-import { apiDelete, apiGet, apiPatch, apiPost, apiUpload } from '../../lib/apiClient.js';
+import {
+  apiDelete,
+  apiDownload,
+  apiGet,
+  apiPatch,
+  apiPost,
+  apiUpload,
+} from '../../lib/apiClient.js';
 
 /**
  * Admin HTTP helpers.
  *
  *   GET  /admin/dashboard          → { todayBookingsCount, weeklyOccupancyRate, week? }
+ *   GET  /admin/bookings/export    → PDF attachment
  *   GET  /admin/members?status=PENDING_APPROVAL|ACTIVE|INACTIVE
  *   POST /admin/members/:id/approve
  *   POST /admin/members/:id/deactivate | /reactivate
@@ -21,6 +29,10 @@ import { apiDelete, apiGet, apiPatch, apiPost, apiUpload } from '../../lib/apiCl
 
 export function fetchDashboard() {
   return apiGet('/admin/dashboard');
+}
+
+export function exportBookingsPdf() {
+  return apiDownload('/admin/bookings/export', { fallbackFilename: 'reservations.pdf' });
 }
 
 export function listPendingMembers() {

@@ -66,6 +66,34 @@ export const apiPatch = (path, body, options) =>
 
 export const apiDelete = (path, options) => apiRequest(path, { ...options, method: 'DELETE' });
 
+function filenameFromDisposition(header, fallback) {
+  const match = /filename="([^"]+)"/i.exec(header ?? '');
+  return match?.[1] ?? fallback;
+}
+
+/** Downloads a binary file (PDF, etc.) with the session Bearer token. */
+export async function apiDownload(path, { fallbackFilename = 'export.bin' } = {}) {
+  const response = await fetch(`${BASE_URL}${path}`, {
+    method: 'GET',
+    headers: {
+      ...(authToken && { Authorization: `Bearer ${authToken}` }),
+    },
+  });
+
+  if (!response.ok) {
+    const data = await parseResponse(response);
+    return rejectIfNotOk(response, data);
+  }
+
+  return {
+    blob: await response.blob(),
+    filename: filenameFromDisposition(
+      response.headers.get('content-disposition'),
+      fallbackFilename,
+    ),
+  };
+}
+
 /** Multipart upload (do not set Content-Type — the browser sets the boundary). */
 export async function apiUpload(path, formData, { method = 'POST', ...options } = {}) {
   const response = await fetch(`${BASE_URL}${path}`, {
