@@ -10,6 +10,7 @@ function toDomain(row) {
     spaceType: row.spaceType,
     capacity: row.capacity,
     isArchived: row.isArchived,
+    photoUrl: row.photoUrl,
     equipment: row.spaceEquipment.map(
       ({ equipment }) => new Equipment({ id: equipment.id, label: equipment.label }),
     ),
@@ -43,6 +44,7 @@ function createPrismaSpaceRepository(prisma) {
           spaceType: space.spaceType,
           capacity: space.capacity.value,
           isArchived: space.isArchived,
+          photoUrl: space.photoUrl,
         },
       });
     },
@@ -53,6 +55,7 @@ function createPrismaSpaceRepository(prisma) {
           name: space.name,
           capacity: space.capacity.value,
           isArchived: space.isArchived,
+          photoUrl: space.photoUrl,
         },
       });
     },

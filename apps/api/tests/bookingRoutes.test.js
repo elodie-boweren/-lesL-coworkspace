@@ -114,6 +114,30 @@ describe('booking HTTP routes', () => {
     });
   });
 
+  describe('GET /occupancy', () => {
+    it('returns SOON for a confirmed booking later today', async () => {
+      await bookingRepository.save(
+        Booking.book({
+          id: 'occ-soon',
+          memberId: MEMBER_ID,
+          spaceId: SPACE_ID,
+          timeSlot: TimeSlot.create({ start: at('10:00'), end: at('11:00') }),
+          now: NOW,
+        }),
+      );
+
+      const res = await app.inject({
+        method: 'GET',
+        url: '/occupancy',
+        headers: { authorization: `Bearer ${memberToken}` },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual(
+        expect.arrayContaining([expect.objectContaining({ spaceId: SPACE_ID, status: 'SOON' })]),
+      );
+    });
+  });
+
   describe('DELETE /bookings/:id', () => {
     beforeEach(async () => {
       await bookingRepository.save(

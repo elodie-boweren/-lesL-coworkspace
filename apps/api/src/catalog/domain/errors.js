@@ -58,6 +58,22 @@ class EquipmentNotAttachedError extends DomainError {
     super('EQUIPMENT_NOT_ATTACHED', 'Cet équipement n’est pas lié à cet espace.');
   }
 }
+class EquipmentNotAllowedOnDeskError extends DomainError {
+  constructor() {
+    super(
+      'EQUIPMENT_NOT_ALLOWED_ON_DESK',
+      'Les équipements ne peuvent être attachés qu’aux salles de réunion.',
+    );
+  }
+}
+class InvalidSpacePhotoError extends DomainError {
+  constructor() {
+    super(
+      'INVALID_SPACE_PHOTO',
+      'Photo invalide. Formats acceptés : JPEG, PNG ou WebP (max. 5 Mo).',
+    );
+  }
+}
 
 module.exports = {
   InvalidSpaceTypeError,
@@ -71,4 +87,6 @@ module.exports = {
   EquipmentInUseError,
   EquipmentAlreadyAttachedError,
   EquipmentNotAttachedError,
+  EquipmentNotAllowedOnDeskError,
+  InvalidSpacePhotoError,
 };

@@ -31,6 +31,12 @@ function createInMemoryBookingRepository(initialBookings = []) {
       return [...rows.values()].filter((b) => b.memberId === memberId);
     },
 
+    async findConfirmedOverlappingRange({ from, to }) {
+      return [...rows.values()].filter(
+        (b) => b.isActive() && b.timeSlot.start < to && b.timeSlot.end > from,
+      );
+    },
+
     /** Test helper */
     all() {
       return [...rows.values()];

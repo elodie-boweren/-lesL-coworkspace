@@ -68,6 +68,42 @@ async function bookingRoutes(app) {
     },
   );
 
+  app.get(
+    '/occupancy',
+    {
+      onRequest: [app.authenticate],
+      schema: {
+        tags: ['Booking'],
+        summary: 'Live space occupancy for the floor plan (no member identity)',
+        security: [{ bearerAuth: [] }],
+        response: {
+          200: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: ['spaceId', 'status', 'startsAt', 'endsAt'],
+              properties: {
+                spaceId: { type: 'string' },
+                status: { type: 'string', enum: ['BUSY', 'SOON'] },
+                startsAt: { type: 'string' },
+                endsAt: { type: 'string' },
+              },
+            },
+          },
+        },
+      },
+    },
+    async () => {
+      const items = await app.booking.listSpaceOccupancy();
+      return items.map((item) => ({
+        spaceId: item.spaceId,
+        status: item.status,
+        startsAt: item.startsAt.toISOString(),
+        endsAt: item.endsAt.toISOString(),
+      }));
+    },
+  );
+
   app.post(
     '/bookings',
     {

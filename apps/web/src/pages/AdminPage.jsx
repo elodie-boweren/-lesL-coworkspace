@@ -1,13 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import Button from '../components/ui/Button.jsx';
 import TextField from '../components/ui/TextField.jsx';
 import {
   approveMember,
   archiveSpace,
+  attachEquipmentToSpace,
+  clearSpacePhoto,
+  createEquipment,
   createSpace,
+  deleteEquipment,
+  detachEquipmentFromSpace,
+  listEquipment,
   listPendingMembers,
   listSpaces,
+  unarchiveSpace,
+  updateEquipment,
+  uploadSpacePhoto,
 } from '../features/admin/adminApi.js';
 import { adminErrorMessage } from '../features/admin/errorMessages.js';
 import styles from './AdminPage.module.css';
@@ -21,15 +30,29 @@ function spaceTypeLabel(spaceType) {
   return spaceType === 'MEETING_ROOM' ? 'Salle' : 'Poste';
 }
 
+function invalidateCatalog(queryClient) {
+  queryClient.invalidateQueries({ queryKey: ['admin', 'spaces'] });
+  queryClient.invalidateQueries({ queryKey: ['admin', 'equipment'] });
+  queryClient.invalidateQueries({ queryKey: ['spaces'] });
+}
+
 export default function AdminPage() {
   const queryClient = useQueryClient();
+  const modalTitleId = useId();
   const [spaceForm, setSpaceForm] = useState({
     name: '',
     spaceType: 'MEETING_ROOM',
     capacity: '4',
   });
+  const [equipmentLabel, setEquipmentLabel] = useState('');
+  const [editingEquipmentId, setEditingEquipmentId] = useState(null);
+  const [editingLabel, setEditingLabel] = useState('');
+  const [selectedSpaceId, setSelectedSpaceId] = useState(null);
+  const [attachEquipmentId, setAttachEquipmentId] = useState('');
   const [approveMessage, setApproveMessage] = useState('');
   const [spaceMessage, setSpaceMessage] = useState('');
+  const [equipmentMessage, setEquipmentMessage] = useState('');
+  const [modalMessage, setModalMessage] = useState('');
 
   const pendingQuery = useQuery({
     queryKey: ['admin', 'pending-members'],
@@ -38,8 +61,34 @@ export default function AdminPage() {
 
   const spacesQuery = useQuery({
     queryKey: ['admin', 'spaces'],
-    queryFn: listSpaces,
+    queryFn: () => listSpaces({ includeArchived: true }),
   });
+
+  const equipmentQuery = useQuery({
+    queryKey: ['admin', 'equipment'],
+    queryFn: listEquipment,
+  });
+
+  const activeSpaces = (spacesQuery.data ?? []).filter((space) => !space.isArchived);
+  const archivedSpaces = (spacesQuery.data ?? []).filter((space) => space.isArchived);
+  const equipmentList = equipmentQuery.data ?? [];
+  const selectedSpace = (spacesQuery.data ?? []).find((space) => space.id === selectedSpaceId);
+  const availableEquipmentForAttach = equipmentList.filter(
+    (item) => !(selectedSpace?.equipment ?? []).some((attached) => attached.id === item.id),
+  );
+
+  useEffect(() => {
+    if (!selectedSpaceId) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setSelectedSpaceId(null);
+        setAttachEquipmentId('');
+        setModalMessage('');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedSpaceId]);
 
   const approveMutation = useMutation({
     mutationFn: approveMember,
@@ -54,19 +103,99 @@ export default function AdminPage() {
     onSuccess: () => {
       setSpaceMessage('Espace créé.');
       setSpaceForm({ name: '', spaceType: 'MEETING_ROOM', capacity: '4' });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'spaces'] });
-      queryClient.invalidateQueries({ queryKey: ['spaces'] });
+      invalidateCatalog(queryClient);
     },
   });
 
   const archiveMutation = useMutation({
     mutationFn: archiveSpace,
     onSuccess: () => {
+      setModalMessage('Espace archivé.');
       setSpaceMessage('Espace archivé.');
-      queryClient.invalidateQueries({ queryKey: ['admin', 'spaces'] });
-      queryClient.invalidateQueries({ queryKey: ['spaces'] });
+      invalidateCatalog(queryClient);
     },
   });
+
+  const unarchiveMutation = useMutation({
+    mutationFn: unarchiveSpace,
+    onSuccess: () => {
+      setModalMessage('Espace remis visible.');
+      setSpaceMessage('Espace remis visible.');
+      invalidateCatalog(queryClient);
+    },
+  });
+
+  const createEquipmentMutation = useMutation({
+    mutationFn: createEquipment,
+    onSuccess: () => {
+      setEquipmentMessage('Équipement créé.');
+      setEquipmentLabel('');
+      invalidateCatalog(queryClient);
+    },
+  });
+
+  const updateEquipmentMutation = useMutation({
+    mutationFn: ({ equipmentId, label }) => updateEquipment(equipmentId, { label }),
+    onSuccess: () => {
+      setEquipmentMessage('Équipement renommé.');
+      setEditingEquipmentId(null);
+      setEditingLabel('');
+      invalidateCatalog(queryClient);
+    },
+  });
+
+  const deleteEquipmentMutation = useMutation({
+    mutationFn: deleteEquipment,
+    onSuccess: () => {
+      setEquipmentMessage('Équipement supprimé.');
+      invalidateCatalog(queryClient);
+    },
+  });
+
+  const attachMutation = useMutation({
+    mutationFn: ({ spaceId, equipmentId }) => attachEquipmentToSpace(spaceId, equipmentId),
+    onSuccess: () => {
+      setModalMessage('Équipement attaché.');
+      setAttachEquipmentId('');
+      invalidateCatalog(queryClient);
+    },
+  });
+
+  const detachMutation = useMutation({
+    mutationFn: ({ spaceId, equipmentId }) => detachEquipmentFromSpace(spaceId, equipmentId),
+    onSuccess: () => {
+      setModalMessage('Équipement détaché.');
+      invalidateCatalog(queryClient);
+    },
+  });
+
+  const uploadPhotoMutation = useMutation({
+    mutationFn: ({ spaceId, file }) => uploadSpacePhoto(spaceId, file),
+    onSuccess: () => {
+      setModalMessage('Photo enregistrée.');
+      invalidateCatalog(queryClient);
+    },
+  });
+
+  const clearPhotoMutation = useMutation({
+    mutationFn: clearSpacePhoto,
+    onSuccess: () => {
+      setModalMessage('Photo supprimée.');
+      invalidateCatalog(queryClient);
+    },
+  });
+
+  const closeSpaceModal = () => {
+    setSelectedSpaceId(null);
+    setAttachEquipmentId('');
+    setModalMessage('');
+  };
+
+  const openSpaceModal = (spaceId) => {
+    setSelectedSpaceId(spaceId);
+    setAttachEquipmentId('');
+    setModalMessage('');
+  };
 
   const handleSpaceChange = (event) => {
     const { name, value } = event.target;
@@ -81,6 +210,77 @@ export default function AdminPage() {
       spaceType: spaceForm.spaceType,
       capacity: spaceForm.spaceType === 'DESK' ? 1 : spaceForm.capacity,
     });
+  };
+
+  const handleCreateEquipment = (event) => {
+    event.preventDefault();
+    setEquipmentMessage('');
+    createEquipmentMutation.mutate({ label: equipmentLabel.trim() });
+  };
+
+  const handleRenameEquipment = (event) => {
+    event.preventDefault();
+    if (!editingEquipmentId) return;
+    setEquipmentMessage('');
+    updateEquipmentMutation.mutate({
+      equipmentId: editingEquipmentId,
+      label: editingLabel.trim(),
+    });
+  };
+
+  const handleAttach = (event) => {
+    event.preventDefault();
+    if (!selectedSpace || !attachEquipmentId) return;
+    setModalMessage('');
+    attachMutation.mutate({ spaceId: selectedSpace.id, equipmentId: attachEquipmentId });
+  };
+
+  const handlePhotoChange = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!selectedSpace || !file) return;
+    setModalMessage('');
+    uploadPhotoMutation.mutate({ spaceId: selectedSpace.id, file });
+  };
+
+  const spaceActionError =
+    spacesQuery.error ||
+    createSpaceMutation.error ||
+    archiveMutation.error ||
+    unarchiveMutation.error ||
+    attachMutation.error ||
+    detachMutation.error ||
+    uploadPhotoMutation.error ||
+    clearPhotoMutation.error;
+
+  const equipmentActionError =
+    equipmentQuery.error ||
+    createEquipmentMutation.error ||
+    updateEquipmentMutation.error ||
+    deleteEquipmentMutation.error;
+
+  const renderSpaceRow = (space, { archived = false } = {}) => {
+    const equipmentLabels =
+      space.spaceType === 'MEETING_ROOM' && (space.equipment ?? []).length > 0
+        ? ` · ${(space.equipment ?? []).map((item) => item.label).join(', ')}`
+        : '';
+
+    return (
+      <li key={space.id} className={`${styles.row} ${archived ? styles.rowArchived : ''}`}>
+        <div className={styles.rowMain}>
+          <p className={styles.rowTitle}>{space.name}</p>
+          <p className={styles.rowMeta}>
+            {spaceTypeLabel(space.spaceType)} · {space.capacity} place
+            {space.capacity > 1 ? 's' : ''}
+            {archived ? ' · archivé' : ''}
+            {equipmentLabels}
+          </p>
+        </div>
+        <Button type="button" variant="secondary" onClick={() => openSpaceModal(space.id)}>
+          Gérer
+        </Button>
+      </li>
+    );
   };
 
   return (
@@ -140,16 +340,122 @@ export default function AdminPage() {
         )}
       </section>
 
+      <section className={styles.section} aria-labelledby="equipment-title">
+        <h2 id="equipment-title" className={styles.sectionTitle}>
+          Équipements
+        </h2>
+
+        {equipmentActionError && (
+          <p role="alert" className={styles.alert}>
+            {adminErrorMessage(equipmentActionError)}
+          </p>
+        )}
+        {equipmentMessage && (
+          <p role="status" className={styles.status}>
+            {equipmentMessage}
+          </p>
+        )}
+
+        <form
+          className={styles.form}
+          onSubmit={handleCreateEquipment}
+          aria-label="Créer un équipement"
+        >
+          <TextField
+            label="Libellé"
+            name="equipmentLabel"
+            value={equipmentLabel}
+            onChange={(event) => setEquipmentLabel(event.target.value)}
+            placeholder="ex. Vidéoprojecteur"
+            required
+          />
+          <div className={styles.formActions}>
+            <Button type="submit" disabled={createEquipmentMutation.isPending}>
+              {createEquipmentMutation.isPending ? 'Création…' : 'Créer'}
+            </Button>
+          </div>
+        </form>
+
+        {equipmentQuery.isPending && <p className={styles.muted}>Chargement des équipements…</p>}
+
+        {equipmentQuery.isSuccess && equipmentList.length === 0 && (
+          <p className={styles.muted}>Aucun équipement dans le catalogue.</p>
+        )}
+
+        {equipmentQuery.isSuccess && equipmentList.length > 0 && (
+          <ul className={styles.list}>
+            {equipmentList.map((item) => (
+              <li key={item.id} className={styles.row}>
+                {editingEquipmentId === item.id ? (
+                  <form className={styles.inlineForm} onSubmit={handleRenameEquipment}>
+                    <TextField
+                      label="Nouveau libellé"
+                      name="editingLabel"
+                      value={editingLabel}
+                      onChange={(event) => setEditingLabel(event.target.value)}
+                      required
+                    />
+                    <div className={styles.rowActions}>
+                      <Button type="submit" disabled={updateEquipmentMutation.isPending}>
+                        Enregistrer
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setEditingEquipmentId(null);
+                          setEditingLabel('');
+                        }}
+                      >
+                        Annuler
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <div className={styles.rowMain}>
+                      <p className={styles.rowTitle}>{item.label}</p>
+                    </div>
+                    <div className={styles.rowActions}>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setEquipmentMessage('');
+                          setEditingEquipmentId(item.id);
+                          setEditingLabel(item.label);
+                        }}
+                      >
+                        Renommer
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setEquipmentMessage('');
+                          deleteEquipmentMutation.mutate(item.id);
+                        }}
+                        disabled={deleteEquipmentMutation.isPending}
+                      >
+                        Supprimer
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section className={styles.section} aria-labelledby="spaces-title">
         <h2 id="spaces-title" className={styles.sectionTitle}>
           Espaces
         </h2>
 
-        {(spacesQuery.isError || createSpaceMutation.isError || archiveMutation.isError) && (
+        {(spacesQuery.error || createSpaceMutation.error) && (
           <p role="alert" className={styles.alert}>
-            {adminErrorMessage(
-              spacesQuery.error || createSpaceMutation.error || archiveMutation.error,
-            )}
+            {adminErrorMessage(spacesQuery.error || createSpaceMutation.error)}
           </p>
         )}
         {spaceMessage && (
@@ -198,37 +504,206 @@ export default function AdminPage() {
 
         {spacesQuery.isPending && <p className={styles.muted}>Chargement des espaces…</p>}
 
-        {spacesQuery.isSuccess && spacesQuery.data.length === 0 && (
-          <p className={styles.muted}>Aucun espace actif.</p>
-        )}
+        {spacesQuery.isSuccess && (
+          <>
+            <h3 className={styles.listTitle}>Visibles sur le plan ({activeSpaces.length})</h3>
+            {activeSpaces.length === 0 ? (
+              <p className={styles.muted}>Aucun espace actif.</p>
+            ) : (
+              <ul className={styles.list}>{activeSpaces.map((space) => renderSpaceRow(space))}</ul>
+            )}
 
-        {spacesQuery.isSuccess && spacesQuery.data.length > 0 && (
-          <ul className={styles.list}>
-            {spacesQuery.data.map((space) => (
-              <li key={space.id} className={styles.row}>
-                <div className={styles.rowMain}>
-                  <p className={styles.rowTitle}>{space.name}</p>
-                  <p className={styles.rowMeta}>
-                    {spaceTypeLabel(space.spaceType)} · {space.capacity} place
-                    {space.capacity > 1 ? 's' : ''}
-                  </p>
-                </div>
+            <h3 className={styles.listTitle}>Archivés ({archivedSpaces.length})</h3>
+            {archivedSpaces.length === 0 ? (
+              <p className={styles.muted}>Aucun espace archivé.</p>
+            ) : (
+              <ul className={styles.list}>
+                {archivedSpaces.map((space) => renderSpaceRow(space, { archived: true }))}
+              </ul>
+            )}
+          </>
+        )}
+      </section>
+
+      {selectedSpace && (
+        <div className={styles.modalRoot}>
+          <button
+            type="button"
+            className={styles.modalBackdrop}
+            aria-label="Fermer"
+            onClick={closeSpaceModal}
+          />
+          <div
+            className={styles.modal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={modalTitleId}
+          >
+            <header className={styles.modalHeader}>
+              <div>
+                <h2 id={modalTitleId} className={styles.modalTitle}>
+                  {selectedSpace.name}
+                </h2>
+                <p className={styles.rowMeta}>
+                  {spaceTypeLabel(selectedSpace.spaceType)} · {selectedSpace.capacity} place
+                  {selectedSpace.capacity > 1 ? 's' : ''}
+                  {selectedSpace.isArchived ? ' · archivé' : ' · visible'}
+                </p>
+              </div>
+              <Button type="button" variant="secondary" onClick={closeSpaceModal}>
+                Fermer
+              </Button>
+            </header>
+
+            {spaceActionError && (
+              <p role="alert" className={styles.alert}>
+                {adminErrorMessage(spaceActionError)}
+              </p>
+            )}
+            {modalMessage && (
+              <p role="status" className={styles.status}>
+                {modalMessage}
+              </p>
+            )}
+
+            <div className={styles.modalBlock}>
+              <h3 className={styles.listTitle}>Photo</h3>
+              {selectedSpace.photoUrl ? (
+                <img
+                  className={styles.spacePhoto}
+                  src={selectedSpace.photoUrl}
+                  alt={`Photo de ${selectedSpace.name}`}
+                />
+              ) : (
+                <p className={styles.muted}>Aucune photo pour le moment.</p>
+              )}
+              <div className={styles.photoActions}>
+                <label className={styles.fileButton}>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handlePhotoChange}
+                    disabled={uploadPhotoMutation.isPending || clearPhotoMutation.isPending}
+                  />
+                  {uploadPhotoMutation.isPending ? 'Envoi…' : 'Choisir une photo'}
+                </label>
+                {selectedSpace.photoUrl && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={uploadPhotoMutation.isPending || clearPhotoMutation.isPending}
+                    onClick={() => {
+                      setModalMessage('');
+                      clearPhotoMutation.mutate(selectedSpace.id);
+                    }}
+                  >
+                    {clearPhotoMutation.isPending ? 'Suppression…' : 'Supprimer'}
+                  </Button>
+                )}
+              </div>
+              <p className={styles.muted}>JPEG, PNG ou WebP — 5 Mo max.</p>
+            </div>
+
+            <div className={styles.modalBlock}>
+              <h3 className={styles.listTitle}>Statut</h3>
+              {selectedSpace.isArchived ? (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setModalMessage('');
+                    unarchiveMutation.mutate(selectedSpace.id);
+                  }}
+                  disabled={unarchiveMutation.isPending}
+                >
+                  Remettre visible
+                </Button>
+              ) : (
                 <Button
                   type="button"
                   variant="secondary"
                   onClick={() => {
-                    setSpaceMessage('');
-                    archiveMutation.mutate(space.id);
+                    setModalMessage('');
+                    archiveMutation.mutate(selectedSpace.id);
                   }}
                   disabled={archiveMutation.isPending}
                 >
                   Archiver
                 </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+              )}
+            </div>
+
+            {selectedSpace.spaceType === 'MEETING_ROOM' ? (
+              <>
+                <div className={styles.modalBlock}>
+                  <h3 className={styles.listTitle}>Équipements attachés</h3>
+                  {(selectedSpace.equipment ?? []).length === 0 ? (
+                    <p className={styles.muted}>Aucun équipement sur cette salle.</p>
+                  ) : (
+                    <ul className={styles.tagList}>
+                      {selectedSpace.equipment.map((item) => (
+                        <li key={item.id} className={styles.tag}>
+                          <span>{item.label}</span>
+                          <button
+                            type="button"
+                            className={styles.tagRemove}
+                            aria-label={`Détacher ${item.label}`}
+                            onClick={() => {
+                              setModalMessage('');
+                              detachMutation.mutate({
+                                spaceId: selectedSpace.id,
+                                equipmentId: item.id,
+                              });
+                            }}
+                            disabled={detachMutation.isPending}
+                          >
+                            ×
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {!selectedSpace.isArchived && (
+                  <form
+                    className={styles.modalBlock}
+                    onSubmit={handleAttach}
+                    aria-label="Attacher un équipement"
+                  >
+                    <h3 className={styles.listTitle}>Attacher un équipement</h3>
+                    {availableEquipmentForAttach.length === 0 ? (
+                      <p className={styles.muted}>Tous les équipements sont déjà attachés.</p>
+                    ) : (
+                      <div className={styles.attachRow}>
+                        <select
+                          id="modal-attach-equipment"
+                          aria-label="Équipement à attacher"
+                          value={attachEquipmentId}
+                          onChange={(event) => setAttachEquipmentId(event.target.value)}
+                          required
+                        >
+                          <option value="">Choisir…</option>
+                          {availableEquipmentForAttach.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.label}
+                            </option>
+                          ))}
+                        </select>
+                        <Button
+                          type="submit"
+                          disabled={attachMutation.isPending || !attachEquipmentId}
+                        >
+                          {attachMutation.isPending ? 'Attachement…' : 'Attacher'}
+                        </Button>
+                      </div>
+                    )}
+                  </form>
+                )}
+              </>
+            ) : null}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

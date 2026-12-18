@@ -1,8 +1,8 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Button from '../components/ui/Button.jsx';
-import TextField from '../components/ui/TextField.jsx';
-import { createBooking } from '../features/booking/bookingApi.js';
+import { createBooking, listOccupancy } from '../features/booking/bookingApi.js';
 import { bookErrorMessage, catalogErrorMessage } from '../features/booking/errorMessages.js';
 import { listSpaces } from '../features/catalog/catalogApi.js';
 import styles from './FloorPlanPage.module.css';
@@ -13,7 +13,23 @@ const TYPE_FILTERS = [
   { id: 'rooms', label: 'Salles de réunion', type: 'MEETING_ROOM' },
 ];
 
-const EQUIPMENT_FILTERS = ['Vidéoprojecteur', 'Écran', 'Tableau blanc'];
+const OCCUPANCY = {
+  FREE: 'FREE',
+  SOON: 'SOON',
+  BUSY: 'BUSY',
+};
+
+const OCCUPANCY_STYLE = {
+  FREE: styles.statusFree,
+  SOON: styles.statusSoon,
+  BUSY: styles.statusBusy,
+};
+
+const OCCUPANCY_LABEL = {
+  FREE: 'Libre',
+  SOON: 'Réservé bientôt',
+  BUSY: 'Occupé',
+};
 
 function deskShortLabel(name) {
   const match = String(name).match(/Poste\s+(\d+)/i);
@@ -24,26 +40,195 @@ function spaceEquipmentLabels(space) {
   return (space.equipment ?? []).map((item) => item.label);
 }
 
+/** Parses a French calendar date `jj/mm/aaaa` (also accepts `-` separators). */
+function parseFrDate(date) {
+  const match = /^(\d{2})[/.-](\d{2})[/.-](\d{4})$/.exec(String(date ?? '').trim());
+  if (!match) return null;
+  const [, day, month, year] = match;
+  return { year, month, day };
+}
+
+function frDateToIsoValue(date) {
+  const parsed = parseFrDate(date);
+  return parsed ? `${parsed.year}-${parsed.month}-${parsed.day}` : '';
+}
+
+function isoDateToFr(isoDate) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate ?? ''));
+  if (!match) return '';
+  const [, year, month, day] = match;
+  return `${day}/${month}/${year}`;
+}
+
+function timeToPickerValue(time) {
+  const match = /^(\d{2}):(\d{2})/.exec(String(time ?? '').trim());
+  return match ? `${match[1]}:${match[2]}` : '';
+}
+
+function normalizeTimeValue(time) {
+  const match = /^(\d{2}):(\d{2})/.exec(String(time ?? '').trim());
+  return match ? `${match[1]}:${match[2]}` : '';
+}
+
+/** Builds an ISO instant from French date + 24h time (`jj/mm/aaaa` + `HH:mm`). */
 function toIsoDateTime(date, time) {
-  return new Date(`${date}T${time}:00`).toISOString();
+  const frDate = parseFrDate(date);
+  const timeMatch = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(String(time ?? '').trim());
+  if (!frDate || !timeMatch) return null;
+  const [, hours, minutes, seconds = '00'] = timeMatch;
+  const hour = Number(hours);
+  const minute = Number(minutes);
+  if (hour > 23 || minute > 59) return null;
+  const parsed = new Date(
+    `${frDate.year}-${frDate.month}-${frDate.day}T${hours}:${minutes}:${seconds}`,
+  );
+  if (Number.isNaN(parsed.getTime())) return null;
+  // Reject impossible calendar dates that JS would roll over (e.g. 31/02).
+  if (
+    parsed.getFullYear() !== Number(frDate.year) ||
+    parsed.getMonth() + 1 !== Number(frDate.month) ||
+    parsed.getDate() !== Number(frDate.day)
+  ) {
+    return null;
+  }
+  return parsed.toISOString();
+}
+
+/**
+ * Text field in French display format, with a native date/time picker trigger.
+ * @param {{ kind: 'date' | 'time', label: string, name: string, value: string, onChange: Function, disabled?: boolean, required?: boolean }} props
+ */
+function PickerTextField({ kind, label, name, value, onChange, disabled, required }) {
+  const inputId = useId();
+  const pickerRef = useRef(null);
+  const isDate = kind === 'date';
+  const pickerValue = isDate ? frDateToIsoValue(value) : timeToPickerValue(value);
+
+  const openPicker = () => {
+    const picker = pickerRef.current;
+    if (!picker || disabled) return;
+    if (typeof picker.showPicker === 'function') {
+      try {
+        picker.showPicker();
+        return;
+      } catch {
+        // Fall through to click() when showPicker is blocked.
+      }
+    }
+    picker.click();
+  };
+
+  const handlePickerChange = (event) => {
+    const raw = event.target.value;
+    const next = isDate ? isoDateToFr(raw) : normalizeTimeValue(raw);
+    onChange({ target: { name, value: next } });
+  };
+
+  return (
+    <div className={styles.pickerField}>
+      <label htmlFor={inputId} className={styles.pickerLabel}>
+        {label}
+      </label>
+      <div className={styles.pickerControl}>
+        <input
+          id={inputId}
+          className={styles.pickerText}
+          name={name}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder={isDate ? 'jj/mm/aaaa' : 'HH:mm'}
+          title={isDate ? 'Format : jj/mm/aaaa' : 'Format 24 h : HH:mm'}
+          value={value}
+          onChange={onChange}
+          required={required}
+          disabled={disabled}
+        />
+        <input
+          ref={pickerRef}
+          className={styles.nativePicker}
+          type={isDate ? 'date' : 'time'}
+          value={pickerValue}
+          onChange={handlePickerChange}
+          disabled={disabled}
+          tabIndex={-1}
+          step={isDate ? undefined : 60}
+          aria-label={
+            isDate ? `Choisir ${label.toLowerCase()}` : `Choisir l'heure ${label.toLowerCase()}`
+          }
+        />
+        <button
+          type="button"
+          className={styles.pickerButton}
+          onClick={openPicker}
+          disabled={disabled}
+          aria-label={isDate ? 'Ouvrir le calendrier' : 'Ouvrir le sélecteur d’heure'}
+        >
+          <span className={isDate ? styles.iconCalendar : styles.iconClock} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export default function FloorPlanPage() {
+  const queryClient = useQueryClient();
   const [typeFilter, setTypeFilter] = useState(undefined);
   const [equipmentFilters, setEquipmentFilters] = useState([]);
   const [minCapacity, setMinCapacity] = useState(1);
   const [selectedSpace, setSelectedSpace] = useState(null);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [values, setValues] = useState({ date: '', start: '', end: '' });
+  const [formError, setFormError] = useState(null);
 
   const spacesQuery = useQuery({
     queryKey: ['spaces', typeFilter ?? 'all'],
     queryFn: () => listSpaces({ type: typeFilter }),
   });
 
+  /** Full active catalog — used so equipment filters stay complete even when type ≠ Tous. */
+  const catalogSpacesQuery = useQuery({
+    queryKey: ['spaces', 'catalog'],
+    queryFn: () => listSpaces(),
+  });
+
+  const occupancyQuery = useQuery({
+    queryKey: ['occupancy'],
+    queryFn: listOccupancy,
+    refetchInterval: 60_000,
+  });
+
+  const occupancyBySpaceId = useMemo(() => {
+    const map = new Map();
+    for (const item of occupancyQuery.data ?? []) {
+      map.set(item.spaceId, item.status);
+    }
+    return map;
+  }, [occupancyQuery.data]);
+
+  const spaceOccupancy = (spaceId) => occupancyBySpaceId.get(spaceId) ?? OCCUPANCY.FREE;
+
   const bookMutation = useMutation({
     mutationFn: createBooking,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['occupancy'] });
+    },
   });
+
+  const equipmentOptions = useMemo(() => {
+    const labels = new Set();
+    for (const space of catalogSpacesQuery.data ?? []) {
+      for (const label of spaceEquipmentLabels(space)) {
+        labels.add(label);
+      }
+    }
+    return [...labels].sort((a, b) => a.localeCompare(b, 'fr'));
+  }, [catalogSpacesQuery.data]);
+
+  useEffect(() => {
+    setEquipmentFilters((current) => current.filter((label) => equipmentOptions.includes(label)));
+  }, [equipmentOptions]);
 
   const filteredSpaces = useMemo(() => {
     const spaces = spacesQuery.data ?? [];
@@ -76,25 +261,44 @@ export default function FloorPlanPage() {
     setSelectedSpace(space);
     setBookingOpen(true);
     setValues({ date: '', start: '', end: '' });
+    setFormError(null);
     bookMutation.reset();
   };
 
   const handleChange = (event) => {
     const { name, value } = event.target;
     setValues((current) => ({ ...current, [name]: value }));
+    setFormError(null);
+    if (bookMutation.isSuccess || bookMutation.isError) {
+      bookMutation.reset();
+    }
+  };
+
+  const startAnotherBooking = () => {
+    setValues({ date: '', start: '', end: '' });
+    setFormError(null);
+    bookMutation.reset();
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    if (!selectedSpace) return;
+    if (!selectedSpace || bookMutation.isSuccess) return;
+    const startsAt = toIsoDateTime(values.date, values.start);
+    const endsAt = toIsoDateTime(values.date, values.end);
+    if (!startsAt || !endsAt) {
+      setFormError('Indiquez une date (jj/mm/aaaa) et des heures en 24 h (HH:mm).');
+      return;
+    }
+    setFormError(null);
     bookMutation.mutate({
       spaceId: selectedSpace.id,
-      startsAt: toIsoDateTime(values.date, values.start),
-      endsAt: toIsoDateTime(values.date, values.end),
+      startsAt,
+      endsAt,
     });
   };
 
   const selectedEquipment = selectedSpace ? spaceEquipmentLabels(selectedSpace) : [];
+  const selectedOccupancy = selectedSpace ? spaceOccupancy(selectedSpace.id) : OCCUPANCY.FREE;
   const reserveLabel =
     selectedSpace?.spaceType === 'MEETING_ROOM' ? 'Réserver cette salle' : 'Réserver ce poste';
 
@@ -125,18 +329,22 @@ export default function FloorPlanPage() {
 
         <div className={styles.filterBlock}>
           <p className={styles.filterLegend}>Équipements</p>
-          <div className={styles.choiceList}>
-            {EQUIPMENT_FILTERS.map((label) => (
-              <label key={label} className={styles.checkRow}>
-                <input
-                  type="checkbox"
-                  checked={equipmentFilters.includes(label)}
-                  onChange={() => toggleEquipment(label)}
-                />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
+          {equipmentOptions.length === 0 ? (
+            <p className={styles.filterEmpty}>Aucun équipement rattaché.</p>
+          ) : (
+            <div className={styles.choiceList}>
+              {equipmentOptions.map((label) => (
+                <label key={label} className={styles.checkRow}>
+                  <input
+                    type="checkbox"
+                    checked={equipmentFilters.includes(label)}
+                    onChange={() => toggleEquipment(label)}
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className={styles.filterBlock}>
@@ -191,22 +399,25 @@ export default function FloorPlanPage() {
           <section className={styles.section} aria-label="Postes">
             <h2 className={styles.sectionTitle}>Open space — {desks.length} postes</h2>
             <ul className={styles.deskGrid}>
-              {desks.map((space) => (
-                <li key={space.id}>
-                  <button
-                    type="button"
-                    className={`${styles.deskTile} ${styles.statusFree} ${
-                      selectedSpace?.id === space.id ? styles.tileSelected : ''
-                    }`}
-                    aria-label={`Réserver ${space.name}`}
-                    aria-pressed={selectedSpace?.id === space.id}
-                    onClick={() => openBookForm(space)}
-                  >
-                    <span aria-hidden="true">{deskShortLabel(space.name)}</span>
-                    <span className="sr-only">{space.name}</span>
-                  </button>
-                </li>
-              ))}
+              {desks.map((space) => {
+                const occupancy = spaceOccupancy(space.id);
+                return (
+                  <li key={space.id}>
+                    <button
+                      type="button"
+                      className={`${styles.deskTile} ${OCCUPANCY_STYLE[occupancy]} ${
+                        selectedSpace?.id === space.id ? styles.tileSelected : ''
+                      }`}
+                      aria-label={`${space.name} — ${OCCUPANCY_LABEL[occupancy]}`}
+                      aria-pressed={selectedSpace?.id === space.id}
+                      onClick={() => openBookForm(space)}
+                    >
+                      <span aria-hidden="true">{deskShortLabel(space.name)}</span>
+                      <span className="sr-only">{space.name}</span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         )}
@@ -217,14 +428,15 @@ export default function FloorPlanPage() {
             <ul className={styles.roomGrid}>
               {rooms.map((space) => {
                 const labels = spaceEquipmentLabels(space);
+                const occupancy = spaceOccupancy(space.id);
                 return (
                   <li key={space.id}>
                     <button
                       type="button"
-                      className={`${styles.roomCard} ${styles.statusFree} ${
+                      className={`${styles.roomCard} ${OCCUPANCY_STYLE[occupancy]} ${
                         selectedSpace?.id === space.id ? styles.tileSelected : ''
                       }`}
-                      aria-label={`Réserver ${space.name}`}
+                      aria-label={`${space.name} — ${OCCUPANCY_LABEL[occupancy]}`}
                       aria-pressed={selectedSpace?.id === space.id}
                       onClick={() => openBookForm(space)}
                     >
@@ -233,7 +445,7 @@ export default function FloorPlanPage() {
                         {space.capacity} places
                         {labels.length > 0 ? ` · ${labels.join(', ')}` : ''}
                       </span>
-                      <span className={styles.roomStatus}>Libre</span>
+                      <span className={styles.roomStatus}>{OCCUPANCY_LABEL[occupancy]}</span>
                     </button>
                   </li>
                 );
@@ -252,12 +464,20 @@ export default function FloorPlanPage() {
           <>
             <header className={styles.detailHeader}>
               <h2 className={styles.detailTitle}>{selectedSpace.name}</h2>
-              <p className={styles.detailStatus}>Libre</p>
+              <p className={styles.detailStatus}>{OCCUPANCY_LABEL[selectedOccupancy]}</p>
             </header>
 
-            <div className={styles.photoPlaceholder} aria-hidden="true">
-              Photo de la salle
-            </div>
+            {selectedSpace.photoUrl ? (
+              <img
+                className={styles.photo}
+                src={selectedSpace.photoUrl}
+                alt={`Photo de ${selectedSpace.name}`}
+              />
+            ) : (
+              <div className={styles.photoPlaceholder} aria-hidden="true">
+                Pas encore de photo
+              </div>
+            )}
 
             <p className={styles.detailLine}>
               Capacité : {selectedSpace.capacity} place{selectedSpace.capacity > 1 ? 's' : ''}
@@ -288,44 +508,56 @@ export default function FloorPlanPage() {
               >
                 {bookMutation.isSuccess && (
                   <p role="status" className={styles.status}>
-                    Réservation confirmée.
+                    Réservation confirmée.{' '}
+                    <Link to="/mes-reservations" className={styles.inlineLink}>
+                      Voir mes réservations
+                    </Link>
                   </p>
                 )}
 
-                {bookMutation.isError && (
+                {(formError || bookMutation.isError) && (
                   <p role="alert" className={styles.alert}>
-                    {bookErrorMessage(bookMutation.error)}
+                    {formError ?? bookErrorMessage(bookMutation.error)}
                   </p>
                 )}
 
-                <TextField
+                <PickerTextField
+                  kind="date"
                   label="Date"
                   name="date"
-                  type="date"
                   value={values.date}
                   onChange={handleChange}
                   required
+                  disabled={bookMutation.isSuccess}
                 />
-                <TextField
+                <PickerTextField
+                  kind="time"
                   label="Début"
                   name="start"
-                  type="time"
                   value={values.start}
                   onChange={handleChange}
                   required
+                  disabled={bookMutation.isSuccess}
                 />
-                <TextField
+                <PickerTextField
+                  kind="time"
                   label="Fin"
                   name="end"
-                  type="time"
                   value={values.end}
                   onChange={handleChange}
                   required
+                  disabled={bookMutation.isSuccess}
                 />
 
-                <Button type="submit" fullWidth disabled={bookMutation.isPending}>
-                  {bookMutation.isPending ? 'Réservation…' : 'Confirmer'}
-                </Button>
+                {bookMutation.isSuccess ? (
+                  <Button type="button" fullWidth onClick={startAnotherBooking}>
+                    Nouvelle réservation
+                  </Button>
+                ) : (
+                  <Button type="submit" fullWidth disabled={bookMutation.isPending}>
+                    {bookMutation.isPending ? 'Réservation…' : 'Confirmer'}
+                  </Button>
+                )}
               </form>
             )}
           </>

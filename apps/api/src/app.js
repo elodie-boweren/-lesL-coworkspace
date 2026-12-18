@@ -1,4 +1,7 @@
+const path = require('node:path');
 const Fastify = require('fastify');
+const multipart = require('@fastify/multipart');
+const fastifyStatic = require('@fastify/static');
 const healthRoutes = require('./shared/http/health');
 const { registerOpenApi } = require('./shared/http/openapi');
 const devEmailRoutes = require('./notification/http/devEmails');
@@ -31,6 +34,17 @@ function buildApp(options = {}) {
   registerIdentity(app, { eventBus, ...identity });
   registerCatalog(app, catalog);
   registerBooking(app, { eventBus, ...booking });
+
+  const uploadRoot = app.catalog.spacePhotoStorage?.rootDir ?? path.join(process.cwd(), 'uploads');
+
+  app.register(multipart, {
+    limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  });
+  app.register(fastifyStatic, {
+    root: uploadRoot,
+    prefix: '/uploads/',
+    decorateReply: false,
+  });
 
   app.register(registerOpenApi);
   app.register(healthRoutes);

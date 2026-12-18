@@ -1,4 +1,4 @@
-import { ApiError, apiGet, apiPost, setAuthToken } from './apiClient.js';
+import { ApiError, apiGet, apiPost, setAuthToken, setUnauthorizedHandler } from './apiClient.js';
 
 const jsonResponse = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -63,5 +63,42 @@ describe('apiClient', () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(409);
     expect(error.body).toEqual({ message: 'conflict' });
+  });
+
+  it('notifies the unauthorized handler on 401 when a JWT was sent', async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    setAuthToken('expired-jwt');
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse({ code: 'UNAUTHORIZED', message: 'Authentification requise.' }, 401),
+        ),
+    );
+
+    await expect(apiGet('/spaces')).rejects.toBeInstanceOf(ApiError);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+
+    setUnauthorizedHandler(null);
+    setAuthToken(null);
+  });
+
+  it('does not notify unauthorized when no JWT was sent', async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    setAuthToken(null);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse({ code: 'INVALID_CREDENTIALS' }, 401)),
+    );
+
+    await expect(apiPost('/auth/login', { email: 'a@b.c', password: 'x' })).rejects.toBeInstanceOf(
+      ApiError,
+    );
+    expect(onUnauthorized).not.toHaveBeenCalled();
+
+    setUnauthorizedHandler(null);
   });
 });

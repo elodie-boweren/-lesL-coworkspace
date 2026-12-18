@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { jsonResponse, MEMBER, renderWithRouter } from '../test/renderWithRouter.jsx';
 
 const BOOKINGS = [
@@ -32,6 +33,48 @@ describe('MyBookingsPage (acceptance BK-A16)', () => {
     const [url, options] = fetchMock.mock.calls[0];
     expect(url).toBe('/api/bookings');
     expect(options.headers.Authorization).toBe('Bearer test-token');
+  });
+
+  it('cancels a confirmed booking via DELETE /bookings/:id', async () => {
+    const fetchMock = vi.fn().mockImplementation((url, options) => {
+      if (
+        String(url) === '/api/bookings' &&
+        (!options || !options.method || options.method === 'GET')
+      ) {
+        return Promise.resolve(jsonResponse(BOOKINGS));
+      }
+      if (String(url) === '/api/bookings/booking-1' && options?.method === 'DELETE') {
+        return Promise.resolve(jsonResponse({ ...BOOKINGS[0], status: 'CANCELLED' }));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderWithRouter('/mes-reservations', { member: MEMBER });
+
+    const card = (await screen.findByText('Poste 01')).closest('li');
+    await user.click(within(card).getByRole('button', { name: /^annuler$/i }));
+
+    const cancelCall = fetchMock.mock.calls.find(
+      ([url, options]) => url === '/api/bookings/booking-1' && options?.method === 'DELETE',
+    );
+    expect(cancelCall).toBeTruthy();
+    expect(cancelCall[1].headers.Authorization).toBe('Bearer test-token');
+  });
+
+  it('highlights a booking that is currently ongoing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2027-03-15T09:30:00.000Z'));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(BOOKINGS)));
+    renderWithRouter('/mes-reservations', { member: MEMBER });
+
+    const ongoingCard = (await screen.findByText('Poste 01')).closest('li');
+    expect(ongoingCard).toHaveAttribute('aria-current', 'true');
+    expect(within(ongoingCard).getByText('En cours')).toBeInTheDocument();
+    expect(within(ongoingCard).getByText('En cours maintenant')).toBeInTheDocument();
+    expect(screen.getByText('Salle Ada').closest('li')).not.toHaveAttribute('aria-current');
+
+    vi.useRealTimers();
   });
 
   it('shows an empty state when the member has no bookings', async () => {

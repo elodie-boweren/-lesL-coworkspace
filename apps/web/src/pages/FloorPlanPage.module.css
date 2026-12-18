@@ -81,6 +81,12 @@
   cursor: pointer;
 }
 
+.filterEmpty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
 .capacityInput {
   width: 100%;
   height: 36px;
@@ -290,15 +296,27 @@
   font-weight: 600;
 }
 
+.photo,
+.photoPlaceholder {
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  border: 1.5px solid var(--color-border-subtle);
+  background: var(--color-muted-bg);
+}
+
+.photo {
+  max-height: 180px;
+  object-fit: cover;
+}
+
 .photoPlaceholder {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 120px;
-  border: 1.5px dashed var(--color-border-subtle);
+  border-style: dashed;
   color: var(--color-text-muted);
   font-size: 0.8125rem;
-  background: var(--color-muted-bg);
 }
 
 .detailLine {
@@ -329,6 +347,102 @@
   gap: var(--space-2);
 }
 
+.pickerField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.pickerLabel {
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.pickerControl {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.pickerText {
+  width: 100%;
+  height: 52px;
+  padding: 0 3.25rem 0 var(--space-3);
+  border: var(--border-width) solid var(--color-input-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 1.0625rem;
+}
+
+.pickerText::placeholder {
+  color: var(--color-placeholder);
+}
+
+.pickerText:disabled {
+  opacity: 0.65;
+}
+
+.nativePicker {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 3rem;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.nativePicker:disabled {
+  cursor: not-allowed;
+}
+
+.pickerButton {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.iconCalendar,
+.iconClock {
+  display: block;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+}
+
+.iconCalendar {
+  background:
+    linear-gradient(currentColor, currentColor) 3px 0 / 1.5px 3px no-repeat,
+    linear-gradient(currentColor, currentColor) calc(100% - 3px) 0 / 1.5px 3px no-repeat,
+    linear-gradient(currentColor, currentColor) 0 5px / 100% 1.5px no-repeat;
+}
+
+.iconClock {
+  border-radius: 50%;
+  background:
+    linear-gradient(currentColor, currentColor) 50% 25% / 1.5px 35% no-repeat,
+    linear-gradient(currentColor, currentColor) 50% 50% / 35% 1.5px no-repeat;
+}
+
 .alert {
   margin: 0;
   padding: var(--space-2);
@@ -343,6 +457,12 @@
   border: var(--border-width) solid var(--status-free-border);
   background: var(--status-free-bg);
   font-size: 0.875rem;
+}
+
+.inlineLink {
+  color: inherit;
+  font-weight: 600;
+  text-underline-offset: 0.15em;
 }
 
 .muted {

@@ -17,6 +17,7 @@ function toSpaceResponse(space) {
     spaceType: space.spaceType,
     capacity: space.capacity.value,
     isArchived: space.isArchived,
+    photoUrl: space.photoUrl,
     equipment: space.equipment.map((e) => ({ id: e.id, label: e.label })),
   };
 }
@@ -27,13 +28,14 @@ function toEquipmentResponse(equipment) {
 
 const spaceResponseSchema = {
   type: 'object',
-  required: ['id', 'name', 'spaceType', 'capacity', 'isArchived', 'equipment'],
+  required: ['id', 'name', 'spaceType', 'capacity', 'isArchived', 'photoUrl', 'equipment'],
   properties: {
     id: { type: 'string', format: 'uuid' },
     name: { type: 'string' },
     spaceType: { type: 'string', enum: ['DESK', 'MEETING_ROOM'] },
     capacity: { type: 'integer' },
     isArchived: { type: 'boolean' },
+    photoUrl: { type: ['string', 'null'] },
     equipment: {
       type: 'array',
       items: {
@@ -168,6 +170,59 @@ async function catalogRoutes(app) {
   );
 
   app.post(
+    '/spaces/:id/photo',
+    {
+      onRequest: [app.requireAdmin],
+      schema: {
+        tags: ['Catalog', 'Admin'],
+        summary: 'Upload or replace a space photo (admin)',
+        security: [{ bearerAuth: [] }],
+        consumes: ['multipart/form-data'],
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: { id: { type: 'string', format: 'uuid' } },
+        },
+        response: { 200: spaceResponseSchema },
+      },
+    },
+    async (request) => {
+      const { InvalidSpacePhotoError } = require('../domain/errors');
+      const { id } = spaceIdParams.parse(request.params);
+      const file = await request.file({ limits: { fileSize: 5 * 1024 * 1024 } });
+      if (!file) throw new InvalidSpacePhotoError();
+      const space = await app.catalog.setSpacePhoto({
+        spaceId: id,
+        mimeType: file.mimetype,
+        stream: file.file,
+      });
+      return toSpaceResponse(space);
+    },
+  );
+
+  app.delete(
+    '/spaces/:id/photo',
+    {
+      onRequest: [app.requireAdmin],
+      schema: {
+        tags: ['Catalog', 'Admin'],
+        summary: 'Remove a space photo (admin)',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: { id: { type: 'string', format: 'uuid' } },
+        },
+        response: { 200: spaceResponseSchema },
+      },
+    },
+    async (request) => {
+      const { id } = spaceIdParams.parse(request.params);
+      return toSpaceResponse(await app.catalog.clearSpacePhoto({ spaceId: id }));
+    },
+  );
+
+  app.post(
     '/spaces/:id/archive',
     {
       onRequest: [app.requireAdmin],
@@ -186,6 +241,28 @@ async function catalogRoutes(app) {
     async (request) => {
       const { id } = spaceIdParams.parse(request.params);
       return toSpaceResponse(await app.catalog.archiveSpace({ spaceId: id }));
+    },
+  );
+
+  app.post(
+    '/spaces/:id/unarchive',
+    {
+      onRequest: [app.requireAdmin],
+      schema: {
+        tags: ['Catalog', 'Admin'],
+        summary: 'Restore an archived space (admin)',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: { id: { type: 'string', format: 'uuid' } },
+        },
+        response: { 200: spaceResponseSchema },
+      },
+    },
+    async (request) => {
+      const { id } = spaceIdParams.parse(request.params);
+      return toSpaceResponse(await app.catalog.unarchiveSpace({ spaceId: id }));
     },
   );
 

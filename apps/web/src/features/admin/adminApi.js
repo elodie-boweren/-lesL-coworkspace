@@ -1,13 +1,19 @@
-import { apiGet, apiPost } from '../../lib/apiClient.js';
+import { apiDelete, apiGet, apiPatch, apiPost, apiUpload } from '../../lib/apiClient.js';
 
 /**
  * Admin HTTP helpers.
  *
  *   GET  /admin/members?status=PENDING_APPROVAL
  *   POST /admin/members/:id/approve
- *   GET  /spaces
+ *   GET  /spaces?includeArchived=true
  *   POST /spaces
- *   POST /spaces/:id/archive
+ *   POST /spaces/:id/archive | /unarchive
+ *   POST /spaces/:id/photo (multipart)
+ *   DELETE /spaces/:id/photo
+ *   POST /spaces/:id/equipment
+ *   DELETE /spaces/:id/equipment/:equipmentId
+ *   GET|POST /equipment
+ *   PATCH|DELETE /equipment/:id
  */
 
 export function listPendingMembers() {
@@ -18,8 +24,9 @@ export function approveMember(memberId) {
   return apiPost(`/admin/members/${memberId}/approve`);
 }
 
-export function listSpaces() {
-  return apiGet('/spaces');
+export function listSpaces({ includeArchived = false } = {}) {
+  const path = includeArchived ? '/spaces?includeArchived=true' : '/spaces';
+  return apiGet(path);
 }
 
 export function createSpace({ name, spaceType, capacity }) {
@@ -32,4 +39,42 @@ export function createSpace({ name, spaceType, capacity }) {
 
 export function archiveSpace(spaceId) {
   return apiPost(`/spaces/${spaceId}/archive`);
+}
+
+export function unarchiveSpace(spaceId) {
+  return apiPost(`/spaces/${spaceId}/unarchive`);
+}
+
+export function uploadSpacePhoto(spaceId, file) {
+  const body = new FormData();
+  body.append('photo', file);
+  return apiUpload(`/spaces/${spaceId}/photo`, body);
+}
+
+export function clearSpacePhoto(spaceId) {
+  return apiDelete(`/spaces/${spaceId}/photo`);
+}
+
+export function listEquipment() {
+  return apiGet('/equipment');
+}
+
+export function createEquipment({ label }) {
+  return apiPost('/equipment', { label });
+}
+
+export function updateEquipment(equipmentId, { label }) {
+  return apiPatch(`/equipment/${equipmentId}`, { label });
+}
+
+export function deleteEquipment(equipmentId) {
+  return apiDelete(`/equipment/${equipmentId}`);
+}
+
+export function attachEquipmentToSpace(spaceId, equipmentId) {
+  return apiPost(`/spaces/${spaceId}/equipment`, { equipmentId });
+}
+
+export function detachEquipmentFromSpace(spaceId, equipmentId) {
+  return apiDelete(`/spaces/${spaceId}/equipment/${equipmentId}`);
 }

@@ -33,11 +33,87 @@
 
 .card {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
   padding: var(--space-3);
   border: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.cardOngoing {
+  border-color: var(--status-mine-border);
+  background: var(--status-mine-bg);
+  box-shadow: inset 3px 0 0 var(--status-mine-border);
+  animation: ongoingGlow 2.4s ease-in-out infinite;
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1;
+}
+
+.liveBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  margin: 0 0 0.15rem;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--status-mine-border);
+  background: var(--color-surface);
+  color: var(--status-mine-border);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.liveDot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--status-mine-border);
+  animation: livePulse 1.4s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+}
+
+@keyframes ongoingGlow {
+  0%,
+  100% {
+    box-shadow: inset 3px 0 0 var(--status-mine-border);
+  }
+  50% {
+    box-shadow:
+      inset 3px 0 0 var(--status-mine-border),
+      0 0 0 1px color-mix(in srgb, var(--status-mine-border) 35%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardOngoing,
+  .liveDot {
+    animation: none;
+  }
 }
 
 .spaceName {

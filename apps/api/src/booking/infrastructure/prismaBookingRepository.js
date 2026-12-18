@@ -71,6 +71,22 @@ function createPrismaBookingRepository(prisma) {
       });
       return rows.map(toDomain);
     },
+
+    /**
+     * Confirmed bookings that overlap [from, to) (half-open), for floor-plan occupancy.
+     * Includes bookings already in progress at `from` and those starting before `to`.
+     */
+    async findConfirmedOverlappingRange({ from, to }) {
+      const rows = await prisma.booking.findMany({
+        where: {
+          status: BookingStatus.CONFIRMED,
+          startsAt: { lt: to },
+          endsAt: { gt: from },
+        },
+        orderBy: { startsAt: 'asc' },
+      });
+      return rows.map(toDomain);
+    },
   };
 }
 

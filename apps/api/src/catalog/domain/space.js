@@ -5,15 +5,25 @@ const {
   InvalidSpaceNameError,
   EquipmentAlreadyAttachedError,
   EquipmentNotAttachedError,
+  EquipmentNotAllowedOnDeskError,
 } = require('./errors');
 
 class Space {
-  constructor({ id, name, spaceType, capacity, isArchived = false, equipment = [] }) {
+  constructor({
+    id,
+    name,
+    spaceType,
+    capacity,
+    isArchived = false,
+    photoUrl = null,
+    equipment = [],
+  }) {
     this.id = id;
     this.name = name;
     this.spaceType = spaceType;
     this.capacity = capacity instanceof Capacity ? capacity : new Capacity(capacity);
     this.isArchived = isArchived;
+    this.photoUrl = photoUrl ?? null;
     this.equipment = equipment; // Equipment[]
   }
 
@@ -45,6 +55,9 @@ class Space {
   }
 
   attachEquipment(equipment) {
+    if (this.spaceType === SpaceType.DESK) {
+      throw new EquipmentNotAllowedOnDeskError();
+    }
     if (this.equipment.some((e) => e.id === equipment.id)) {
       throw new EquipmentAlreadyAttachedError();
     }
@@ -61,6 +74,19 @@ class Space {
   /** SC-03: spaces are archived, not hard-deleted. */
   archive() {
     this.isArchived = true;
+  }
+
+  /** Restore an archived space so it appears again in the member catalog. */
+  unarchive() {
+    this.isArchived = false;
+  }
+
+  setPhoto(photoUrl) {
+    this.photoUrl = photoUrl || null;
+  }
+
+  clearPhoto() {
+    this.photoUrl = null;
   }
 }
 

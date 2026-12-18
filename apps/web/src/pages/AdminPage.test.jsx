@@ -21,6 +21,9 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
       if (String(url).includes('/spaces')) {
         return Promise.resolve(jsonResponse([]));
       }
+      if (String(url).includes('/equipment')) {
+        return Promise.resolve(jsonResponse([]));
+      }
       if (String(url).includes('/admin/dashboard')) {
         return Promise.resolve(jsonResponse({ todayBookingsCount: 0, weeklyOccupancyRate: 0 }));
       }
@@ -30,6 +33,8 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
     renderWithRouter('/admin', { member: ADMIN });
 
     expect(await screen.findByText('pending@example.com')).toBeInTheDocument();
+    const spacesCall = fetchMock.mock.calls.find(([url]) => String(url).includes('/spaces'));
+    expect(spacesCall?.[0]).toMatch(/includeArchived=true/);
     const pendingSection = screen.getByRole('region', { name: /inscriptions en attente/i });
     expect(within(pendingSection).getByText(/Camille Durand/i)).toBeInTheDocument();
 
@@ -50,6 +55,9 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
         return Promise.resolve(jsonResponse({ id: 'm-pending', accountStatus: 'ACTIVE' }));
       }
       if (String(url).includes('/spaces')) {
+        return Promise.resolve(jsonResponse([]));
+      }
+      if (String(url).includes('/equipment')) {
         return Promise.resolve(jsonResponse([]));
       }
       if (String(url).includes('/admin/dashboard')) {
@@ -94,6 +102,12 @@ describe('AdminPage dashboard (acceptance AD-A03)', () => {
           );
         }
         if (String(url).includes('/admin/members')) {
+          return Promise.resolve(jsonResponse([]));
+        }
+        if (String(url).includes('/spaces')) {
+          return Promise.resolve(jsonResponse([]));
+        }
+        if (String(url).includes('/equipment')) {
           return Promise.resolve(jsonResponse([]));
         }
         return Promise.resolve(jsonResponse({}));

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
-import { setAuthToken } from '../../lib/apiClient.js';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { setAuthToken, setUnauthorizedHandler } from '../../lib/apiClient.js';
 import { AuthContext, ROLES } from './authContext.js';
 
 export const SESSION_STORAGE_KEY = 'cowork.session';
@@ -48,6 +48,14 @@ export default function AuthProvider({ children }) {
     setSession(null);
     queryClient.clear();
   }, [queryClient]);
+
+  // JWT expired while the navbar still showed a session → force a clean logout.
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      signOut();
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [signOut]);
 
   const value = useMemo(
     () => ({
