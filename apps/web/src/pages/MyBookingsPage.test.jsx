@@ -133,8 +133,12 @@ describe('MyBookingsPage (acceptance BK-A16)', () => {
     const imminentCard = (await screen.findByText('Poste 01')).closest('li');
     expect(within(imminentCard).getByText('Confirmée')).toBeInTheDocument();
     expect(within(imminentCard).getByText(/modification fermée/i)).toBeInTheDocument();
-    expect(within(imminentCard).queryByRole('button', { name: /^modifier$/i })).not.toBeInTheDocument();
-    expect(within(imminentCard).queryByRole('button', { name: /^annuler$/i })).not.toBeInTheDocument();
+    expect(
+      within(imminentCard).queryByRole('button', { name: /^modifier$/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(imminentCard).queryByRole('button', { name: /^annuler$/i }),
+    ).not.toBeInTheDocument();
     expect(imminentCard.className).toMatch(/cardImminent/);
 
     const openCard = screen.getByText('Salle Ada').closest('li');
@@ -248,5 +252,13 @@ describe('MyBookingsPage (acceptance BK-A16)', () => {
     renderWithRouter('/mes-reservations', { member: MEMBER });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/Impossible de joindre le serveur/i);
+  });
+
+  it('highlights the booking from the search URL', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(BOOKINGS)));
+    renderWithRouter('/mes-reservations?reservation=booking-2', { member: MEMBER });
+
+    const card = await screen.findByRole('heading', { name: 'Salle Ada' });
+    expect(card.closest('li')).toHaveAttribute('aria-current', 'true');
   });
 });

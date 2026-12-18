@@ -314,4 +314,12 @@ describe('FloorPlanPage book form (acceptance BK-A01)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/déjà réservé/i);
   });
+
+  it('selects the space from the search URL', async () => {
+    vi.stubGlobal('fetch', mockSpacesFetch());
+    renderWithRouter('/plan?espace=room-1', { member: MEMBER });
+
+    const detail = await screen.findByRole('complementary', { name: /détail de l'espace/i });
+    expect(await within(detail).findByRole('heading', { name: 'Salle Ada' })).toBeInTheDocument();
+  });
 });

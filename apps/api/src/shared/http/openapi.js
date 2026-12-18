@@ -27,6 +27,7 @@ async function registerOpenApi(app) {
         { name: 'Catalog', description: 'Spaces and equipment (authenticated)' },
         { name: 'Booking', description: 'Book, cancel and reschedule spaces' },
         { name: 'Admin', description: 'Admin-only member and operations endpoints' },
+        { name: 'Search', description: 'Global search across spaces and bookings' },
       ],
       components: {
         securitySchemes: {

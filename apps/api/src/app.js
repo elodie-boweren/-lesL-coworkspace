@@ -17,6 +17,8 @@ const { registerNotification } = require('./notification/register');
 const { registerIdentity } = require('./identity/register');
 const { registerReporting } = require('./reporting/register');
 const reportingRoutes = require('./reporting/http/reportingRoutes');
+const { registerSearch } = require('./search/register');
+const searchRoutes = require('./search/http/searchRoutes');
 
 function buildApp(options = {}) {
   const {
@@ -38,6 +40,7 @@ function buildApp(options = {}) {
   registerCatalog(app, catalog);
   registerBooking(app, { eventBus, ...booking });
   registerReporting(app, reporting);
+  registerSearch(app);
 
   const uploadRoot = app.catalog.spacePhotoStorage?.rootDir ?? path.join(process.cwd(), 'uploads');
 
@@ -58,6 +61,7 @@ function buildApp(options = {}) {
   app.register(catalogRoutes);
   app.register(bookingRoutes);
   app.register(reportingRoutes);
+  app.register(searchRoutes);
 
   return app;
 }

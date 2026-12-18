@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Button from '../components/ui/Button.jsx';
 import PickerTextField from '../components/ui/PickerTextField.jsx';
 import {
@@ -91,7 +92,9 @@ function bookingToFormValues(booking) {
 
 export default function MyBookingsPage() {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState(TAB.UPCOMING);
+  const [searchParams] = useSearchParams();
+  const highlightedBookingId = searchParams.get('reservation');
+  const [tabChoice, setTabChoice] = useState({ forId: null, tab: TAB.UPCOMING });
   const [editingId, setEditingId] = useState(null);
   const [editValues, setEditValues] = useState({ date: '', start: '', end: '' });
   const [editFormError, setEditFormError] = useState(null);
@@ -132,7 +135,23 @@ export default function MyBookingsPage() {
     };
   }, [bookingsQuery.data]);
 
+  const highlightedBooking = (bookingsQuery.data ?? []).find(
+    (item) => item.id === highlightedBookingId,
+  );
+  const tabFromSearch = highlightedBooking
+    ? isBookingPast(highlightedBooking)
+      ? TAB.PAST
+      : TAB.UPCOMING
+    : TAB.UPCOMING;
+  const activeTab = tabChoice.forId === highlightedBookingId ? tabChoice.tab : tabFromSearch;
   const visibleBookings = activeTab === TAB.UPCOMING ? upcoming : past;
+
+  useEffect(() => {
+    if (!highlightedBookingId) return undefined;
+    const node = document.getElementById(`booking-${highlightedBookingId}`);
+    node?.scrollIntoView?.({ block: 'nearest' });
+    return undefined;
+  }, [highlightedBookingId, activeTab, visibleBookings]);
 
   const closeEdit = () => {
     setEditingId(null);
@@ -194,14 +213,12 @@ export default function MyBookingsPage() {
           aria-controls="panel-upcoming"
           className={`${styles.tab} ${activeTab === TAB.UPCOMING ? styles.tabActive : ''}`}
           onClick={() => {
-            setActiveTab(TAB.UPCOMING);
+            setTabChoice({ forId: highlightedBookingId, tab: TAB.UPCOMING });
             closeEdit();
           }}
         >
           À venir & en cours
-          {bookingsQuery.isSuccess && (
-            <span className={styles.tabCount}>{upcoming.length}</span>
-          )}
+          {bookingsQuery.isSuccess && <span className={styles.tabCount}>{upcoming.length}</span>}
         </button>
         <button
           type="button"
@@ -211,7 +228,7 @@ export default function MyBookingsPage() {
           aria-controls="panel-past"
           className={`${styles.tab} ${activeTab === TAB.PAST ? styles.tabActive : ''}`}
           onClick={() => {
-            setActiveTab(TAB.PAST);
+            setTabChoice({ forId: highlightedBookingId, tab: TAB.PAST });
             closeEdit();
           }}
         >
@@ -266,15 +283,19 @@ export default function MyBookingsPage() {
                 return (
                   <li
                     key={booking.id}
+                    id={`booking-${booking.id}`}
                     className={[
                       styles.card,
                       ongoing ? styles.cardOngoing : '',
                       imminent ? styles.cardImminent : '',
                       cancelled ? styles.cardCancelled : '',
+                      highlightedBookingId === booking.id ? styles.cardHighlighted : '',
                     ]
                       .filter(Boolean)
                       .join(' ')}
-                    aria-current={ongoing ? 'true' : undefined}
+                    aria-current={
+                      highlightedBookingId === booking.id ? 'true' : ongoing ? 'true' : undefined
+                    }
                   >
                     <div className={styles.cardBody}>
                       {ongoing && (

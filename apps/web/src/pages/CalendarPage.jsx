@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Button from '../components/ui/Button.jsx';
 import BookSpaceForm, {
   RECURRENCE,
@@ -94,8 +95,10 @@ function successMessageFromResult(result) {
 
 export default function CalendarPage() {
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedSpaceId = searchParams.get('espace');
   const [weekStart, setWeekStart] = useState(() => startOfParisWeek());
-  const [spaceId, setSpaceId] = useState('');
+  const [pickedSpaceId, setPickedSpaceId] = useState('');
   const [selection, setSelection] = useState(null);
   const [drag, setDrag] = useState(null);
   const [values, setValues] = useState(() => emptyBookFormValues());
@@ -107,14 +110,14 @@ export default function CalendarPage() {
     queryFn: () => listSpaces(),
   });
 
-  const spaces = spacesQuery.data ?? [];
+  const spaces = useMemo(() => spacesQuery.data ?? [], [spacesQuery.data]);
+  const spaceId =
+    (requestedSpaceId && spaces.some((space) => space.id === requestedSpaceId)
+      ? requestedSpaceId
+      : pickedSpaceId) ||
+    spaces[0]?.id ||
+    '';
   const selectedSpace = spaces.find((space) => space.id === spaceId) ?? null;
-
-  useEffect(() => {
-    if (!spaceId && spaces.length > 0) {
-      setSpaceId(spaces[0].id);
-    }
-  }, [spaceId, spaces]);
 
   const weekDays = useMemo(
     () => Array.from({ length: 6 }, (_, i) => addDaysIso(weekStart, i)),
@@ -255,7 +258,11 @@ export default function CalendarPage() {
             >
               précédente
             </Button>
-            <Button type="button" variant="secondary" onClick={() => setWeekStart(startOfParisWeek())}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setWeekStart(startOfParisWeek())}
+            >
               aujourd’hui
             </Button>
             <Button
@@ -273,7 +280,9 @@ export default function CalendarPage() {
               className={styles.spaceSelect}
               value={spaceId}
               onChange={(event) => {
-                setSpaceId(event.target.value);
+                const nextId = event.target.value;
+                setPickedSpaceId(nextId);
+                setSearchParams(nextId ? { espace: nextId } : {}, { replace: true });
                 startAnother();
               }}
               disabled={spacesQuery.isPending || spaces.length === 0}
@@ -397,7 +406,9 @@ export default function CalendarPage() {
               onSubmit={handleSubmit}
               isPending={bookMutation.isPending}
               isSuccess={bookMutation.isSuccess}
-              errorMessage={formError ?? (bookMutation.isError ? bookErrorMessage(bookMutation.error) : null)}
+              errorMessage={
+                formError ?? (bookMutation.isError ? bookErrorMessage(bookMutation.error) : null)
+              }
               successMessage={successMessageFromResult(lastResult)}
               conflicts={lastResult?.conflicts ?? []}
               onStartAnother={startAnother}

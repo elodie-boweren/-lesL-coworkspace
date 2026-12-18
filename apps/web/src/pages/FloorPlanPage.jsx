@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Button from '../components/ui/Button.jsx';
 import BookSpaceForm, {
   buildBookRequest,
@@ -14,11 +15,7 @@ import {
 import { bookErrorMessage, catalogErrorMessage } from '../features/booking/errorMessages.js';
 import { nextFreeSlots } from '../features/booking/nextFreeSlots.js';
 import { listSpaces } from '../features/catalog/catalogApi.js';
-import {
-  formatParisTime,
-  formatParisTimeRange,
-  startOfParisWeek,
-} from '../lib/parisDateTime.js';
+import { formatParisTime, formatParisTimeRange, startOfParisWeek } from '../lib/parisDateTime.js';
 import styles from './FloorPlanPage.module.css';
 
 const TYPE_FILTERS = [
@@ -104,10 +101,11 @@ function successMessageFromResult(result) {
 
 export default function FloorPlanPage() {
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedSpaceId = searchParams.get('espace');
   const [typeFilter, setTypeFilter] = useState(undefined);
   const [equipmentFilters, setEquipmentFilters] = useState([]);
   const [minCapacity, setMinCapacity] = useState(1);
-  const [selectedSpace, setSelectedSpace] = useState(null);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [values, setValues] = useState(() => emptyBookFormValues());
   const [formError, setFormError] = useState(null);
@@ -129,6 +127,12 @@ export default function FloorPlanPage() {
     queryFn: listOccupancy,
     refetchInterval: 60_000,
   });
+
+  const selectedSpace = useMemo(() => {
+    if (!requestedSpaceId) return null;
+    const pool = catalogSpacesQuery.data ?? spacesQuery.data ?? [];
+    return pool.find((space) => space.id === requestedSpaceId) ?? null;
+  }, [requestedSpaceId, catalogSpacesQuery.data, spacesQuery.data]);
 
   const weekStart = useMemo(() => startOfParisWeek(), []);
 
@@ -213,9 +217,9 @@ export default function FloorPlanPage() {
 
   const handleTypeFilter = (type) => {
     setTypeFilter(type);
-    setSelectedSpace(null);
     setBookingOpen(false);
     resetBookingState();
+    setSearchParams({}, { replace: true });
   };
 
   const toggleEquipment = (label) => {
@@ -226,9 +230,9 @@ export default function FloorPlanPage() {
 
   /** Select space → detail card only (form opens via “Réserver…”). */
   const selectSpace = (space) => {
-    setSelectedSpace(space);
     setBookingOpen(false);
     resetBookingState();
+    setSearchParams(space?.id ? { espace: space.id } : {}, { replace: true });
   };
 
   const openBookingForm = (prefill = null) => {
