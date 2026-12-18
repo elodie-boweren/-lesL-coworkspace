@@ -5,6 +5,7 @@ import { apiDelete, apiGet, apiPatch, apiPost } from '../../lib/apiClient.js';
  *
  *   GET  /bookings                 → own bookings
  *   GET  /occupancy                → live FREE/SOON/BUSY per space (sparse)
+ *   GET  /availability/week?spaceId=&weekStart=YYYY-MM-DD
  *   POST /bookings  { spaceId, startsAt, endsAt }
  *     201 → confirmed booking
  *     409 → slot/member conflict
@@ -21,6 +22,11 @@ export function listMyBookings() {
 
 export function listOccupancy() {
   return apiGet('/occupancy');
+}
+
+export function listWeeklyAvailability({ spaceId, weekStart }) {
+  const params = new URLSearchParams({ spaceId, weekStart });
+  return apiGet(`/availability/week?${params}`);
 }
 
 export function createBooking({ spaceId, startsAt, endsAt }) {

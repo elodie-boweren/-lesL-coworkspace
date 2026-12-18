@@ -9,6 +9,7 @@ const { createCancelBooking } = require('./application/cancelBooking');
 const { createRescheduleBooking } = require('./application/rescheduleBooking');
 const { createListMyBookings } = require('./application/listMyBookings');
 const { createListSpaceOccupancy } = require('./application/listSpaceOccupancy');
+const { createGetWeeklyAvailability } = require('./application/getWeeklyAvailability');
 
 function createMemberDirectory(memberRepository) {
   return {
@@ -73,6 +74,10 @@ function registerBooking(app, { eventBus, ...overrides } = {}) {
     listSpaceOccupancy: createListSpaceOccupancy({
       bookingRepository,
       now,
+    }),
+    getWeeklyAvailability: createGetWeeklyAvailability({
+      bookingRepository,
+      spaceDirectory,
     }),
   });
 }

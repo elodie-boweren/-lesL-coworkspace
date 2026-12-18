@@ -76,10 +76,11 @@ function createPrismaBookingRepository(prisma) {
      * Confirmed bookings that overlap [from, to) (half-open), for floor-plan occupancy.
      * Includes bookings already in progress at `from` and those starting before `to`.
      */
-    async findConfirmedOverlappingRange({ from, to }) {
+    async findConfirmedOverlappingRange({ from, to, spaceId }) {
       const rows = await prisma.booking.findMany({
         where: {
           status: BookingStatus.CONFIRMED,
+          ...(spaceId ? { spaceId } : {}),
           startsAt: { lt: to },
           endsAt: { gt: from },
         },

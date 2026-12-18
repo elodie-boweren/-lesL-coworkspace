@@ -174,3 +174,69 @@ export function isoInstantToParisTime(value) {
   const parts = parisParts(new Date(value));
   return `${parts.hour}:${parts.minute}`;
 }
+
+function formatIsoDateParts(year, month, day) {
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function addCalendarDays(year, month, day, delta) {
+  const utc = Date.UTC(year, month - 1, day + delta);
+  const d = new Date(utc);
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
+}
+
+const parisWeekdayFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: PARIS_TIME_ZONE,
+  weekday: 'short',
+});
+
+const WEEKDAY_INDEX = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+/** Monday (Europe/Paris) of the week containing `value`, as `YYYY-MM-DD`. */
+export function startOfParisWeek(value = new Date()) {
+  const parts = parisParts(new Date(value));
+  const year = Number(parts.year);
+  const month = Number(parts.month);
+  const day = Number(parts.day);
+  const noon = parisWallTimeToUtcDate(year, month, day, 12, 0);
+  const wd = WEEKDAY_INDEX[parisWeekdayFormatter.format(noon)];
+  const delta = wd === 0 ? -6 : 1 - wd;
+  const monday = addCalendarDays(year, month, day, delta);
+  return formatIsoDateParts(monday.year, monday.month, monday.day);
+}
+
+/** Add calendar days to an ISO `YYYY-MM-DD` date (calendar math, not TZ). */
+export function addDaysIso(isoDate, delta) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate ?? ''));
+  if (!match) return '';
+  const next = addCalendarDays(Number(match[1]), Number(match[2]), Number(match[3]), delta);
+  return formatIsoDateParts(next.year, next.month, next.day);
+}
+
+const weekRangeFormatter = new Intl.DateTimeFormat('fr-FR', {
+  timeZone: PARIS_TIME_ZONE,
+  day: 'numeric',
+  month: 'short',
+});
+
+function isoDateToNoonUtc(isoDate) {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return parisWallTimeToUtcDate(year, month, day, 12, 0);
+}
+
+/** e.g. "Semaine du 23 au 28 nov." */
+export function formatParisWeekLabel(weekStartIso) {
+  const endIso = addDaysIso(weekStartIso, 5);
+  const start = weekRangeFormatter.format(isoDateToNoonUtc(weekStartIso));
+  const end = weekRangeFormatter.format(isoDateToNoonUtc(endIso));
+  return `Semaine du ${start} au ${end}`;
+}
+
+/** Paris day header, e.g. "Lun 23". */
+export function formatParisDayHeader(isoDate) {
+  return new Intl.DateTimeFormat('fr-FR', {
+    timeZone: PARIS_TIME_ZONE,
+    weekday: 'short',
+    day: 'numeric',
+  }).format(isoDateToNoonUtc(isoDate));
+}

@@ -16,4 +16,16 @@ const rescheduleBookingBody = z.object({
   spaceId: z.uuid({ error: 'Identifiant d’espace invalide.' }).optional(),
 });
 
-module.exports = { createBookingBody, bookingIdParams, rescheduleBookingBody };
+const weeklyAvailabilityQuery = z.object({
+  spaceId: z.uuid({ error: 'Identifiant d’espace invalide.' }),
+  weekStart: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, { error: 'weekStart doit être au format aaaa-mm-jj.' }),
+});
+
+module.exports = {
+  createBookingBody,
+  bookingIdParams,
+  rescheduleBookingBody,
+  weeklyAvailabilityQuery,
+};

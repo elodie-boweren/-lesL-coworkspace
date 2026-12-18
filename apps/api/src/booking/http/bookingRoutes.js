@@ -1,4 +1,9 @@
-const { createBookingBody, bookingIdParams, rescheduleBookingBody } = require('./schema');
+const {
+  createBookingBody,
+  bookingIdParams,
+  rescheduleBookingBody,
+  weeklyAvailabilityQuery,
+} = require('./schema');
 
 function toBookingResponse(booking) {
   return {
@@ -101,6 +106,67 @@ async function bookingRoutes(app) {
         startsAt: item.startsAt.toISOString(),
         endsAt: item.endsAt.toISOString(),
       }));
+    },
+  );
+
+  app.get(
+    '/availability/week',
+    {
+      onRequest: [app.authenticate],
+      schema: {
+        tags: ['Booking'],
+        summary: 'Weekly availability for one space (Mon–Sat, privacy-safe)',
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          type: 'object',
+          required: ['spaceId', 'weekStart'],
+          properties: {
+            spaceId: { type: 'string', format: 'uuid' },
+            weekStart: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            required: ['spaceId', 'weekStart', 'weekEnd', 'slots'],
+            properties: {
+              spaceId: { type: 'string' },
+              weekStart: { type: 'string' },
+              weekEnd: { type: 'string' },
+              slots: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  required: ['startsAt', 'endsAt', 'kind'],
+                  properties: {
+                    startsAt: { type: 'string' },
+                    endsAt: { type: 'string' },
+                    kind: { type: 'string', enum: ['BUSY', 'MINE'] },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    async (request) => {
+      const query = weeklyAvailabilityQuery.parse(request.query ?? {});
+      const result = await app.booking.getWeeklyAvailability({
+        spaceId: query.spaceId,
+        weekStart: query.weekStart,
+        memberId: request.user.sub,
+      });
+      return {
+        spaceId: result.spaceId,
+        weekStart: result.weekStart,
+        weekEnd: result.weekEnd,
+        slots: result.slots.map((slot) => ({
+          startsAt: slot.startsAt.toISOString(),
+          endsAt: slot.endsAt.toISOString(),
+          kind: slot.kind,
+        })),
+      };
     },
   );
 

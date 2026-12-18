@@ -1,11 +1,14 @@
 import {
+  addDaysIso,
   formatParisSlot,
   formatParisTime,
   formatParisTimeRange,
+  formatParisWeekLabel,
   isoInstantToFrDate,
   isoInstantToParisTime,
   normalizeTimeInput,
   parisWallTimeToUtcDate,
+  startOfParisWeek,
   toIsoDateTime,
 } from './parisDateTime.js';
 
@@ -48,5 +51,12 @@ describe('parisDateTime', () => {
     );
     expect(isoInstantToFrDate('2026-12-18T09:00:00.000Z')).toBe('18/12/2026');
     expect(isoInstantToParisTime('2026-12-18T09:00:00.000Z')).toBe('10:00');
+  });
+
+  it('computes Paris week start and labels', () => {
+    // Wednesday 18/03/2026 → Monday 16/03/2026
+    expect(startOfParisWeek('2026-03-18T12:00:00.000Z')).toBe('2026-03-16');
+    expect(addDaysIso('2026-03-16', 5)).toBe('2026-03-21');
+    expect(formatParisWeekLabel('2026-03-16')).toMatch(/semaine du/i);
   });
 });

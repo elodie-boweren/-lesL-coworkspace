@@ -19,6 +19,14 @@ class OutsideOpeningHoursError extends DomainError {
     super('OUTSIDE_OPENING_HOURS', 'Les réservations sont possibles uniquement entre 9 h et 19 h.');
   }
 }
+class InvalidWeekStartError extends DomainError {
+  constructor() {
+    super(
+      'INVALID_WEEK_START',
+      'Indiquez le lundi de la semaine au format aaaa-mm-jj (Europe/Paris).',
+    );
+  }
+}
 class TimeSlotInPastError extends DomainError {
   constructor() {
     super('BOOKING_IN_PAST', 'Impossible de réserver un créneau dans le passé.');
@@ -82,6 +90,7 @@ module.exports = {
   InvalidTimeSlotError,
   InvalidBookingDurationError,
   OutsideOpeningHoursError,
+  InvalidWeekStartError,
   TimeSlotInPastError,
   InvalidEventVisibilityError,
   SlotAlreadyBookedError,
