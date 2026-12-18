@@ -9,6 +9,8 @@ const BookingRules = Object.freeze({
   MIN_DURATION_MINUTES: 15,
   MAX_DURATION_MINUTES: 4 * 60,
   MODIFICATION_DEADLINE_MINUTES: 60,
+  /** BK-09 / J2: recurring series cannot stretch beyond this many calendar months. */
+  MAX_RECURRENCE_MONTHS: 3,
 });
 
 module.exports = { BookingRules };

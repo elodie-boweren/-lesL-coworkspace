@@ -1,12 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import Button from '../components/ui/Button.jsx';
-import PickerTextField from '../components/ui/PickerTextField.jsx';
-import { createBooking, listOccupancy } from '../features/booking/bookingApi.js';
+import BookSpaceForm, {
+  buildBookRequest,
+  emptyBookFormValues,
+} from '../features/booking/BookSpaceForm.jsx';
+import {
+  createBooking,
+  createRecurringBooking,
+  listOccupancy,
+} from '../features/booking/bookingApi.js';
 import { bookErrorMessage, catalogErrorMessage } from '../features/booking/errorMessages.js';
 import { listSpaces } from '../features/catalog/catalogApi.js';
-import { formatParisTime, formatParisTimeRange, toIsoDateTime } from '../lib/parisDateTime.js';
+import { formatParisTime, formatParisTimeRange } from '../lib/parisDateTime.js';
 import styles from './FloorPlanPage.module.css';
 
 const TYPE_FILTERS = [
@@ -57,6 +63,16 @@ function spaceEquipmentLabels(space) {
   return (space.equipment ?? []).map((item) => item.label);
 }
 
+function successMessageFromResult(result) {
+  if (result?.created) {
+    const count = result.created.length;
+    if (count === 0) return 'Aucun créneau n’a pu être réservé.';
+    if (count === 1) return '1 réservation créée.';
+    return `${count} réservations créées.`;
+  }
+  return 'Réservation confirmée.';
+}
+
 export default function FloorPlanPage() {
   const queryClient = useQueryClient();
   const [typeFilter, setTypeFilter] = useState(undefined);
@@ -64,8 +80,9 @@ export default function FloorPlanPage() {
   const [minCapacity, setMinCapacity] = useState(1);
   const [selectedSpace, setSelectedSpace] = useState(null);
   const [bookingOpen, setBookingOpen] = useState(false);
-  const [values, setValues] = useState({ date: '', start: '', end: '' });
+  const [values, setValues] = useState(() => emptyBookFormValues());
   const [formError, setFormError] = useState(null);
+  const [lastResult, setLastResult] = useState(null);
 
   const spacesQuery = useQuery({
     queryKey: ['spaces', typeFilter ?? 'all'],
@@ -99,10 +116,17 @@ export default function FloorPlanPage() {
   const spaceOccupancy = (spaceId) => occupancyBySpaceId.get(spaceId) ?? FREE_OCCUPANCY;
 
   const bookMutation = useMutation({
-    mutationFn: createBooking,
-    onSuccess: () => {
+    mutationFn: async (request) => {
+      if (request.kind === 'recurring') {
+        return createRecurringBooking(request.payload);
+      }
+      return createBooking(request.payload);
+    },
+    onSuccess: (result) => {
+      setLastResult(result);
       queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
       queryClient.invalidateQueries({ queryKey: ['occupancy'] });
+      queryClient.invalidateQueries({ queryKey: ['availability-week'] });
     },
   });
 
@@ -137,6 +161,7 @@ export default function FloorPlanPage() {
     setTypeFilter(type);
     setSelectedSpace(null);
     setBookingOpen(false);
+    setLastResult(null);
     bookMutation.reset();
   };
 
@@ -150,8 +175,9 @@ export default function FloorPlanPage() {
   const openBookForm = (space) => {
     setSelectedSpace(space);
     setBookingOpen(true);
-    setValues({ date: '', start: '', end: '' });
+    setValues(emptyBookFormValues());
     setFormError(null);
+    setLastResult(null);
     bookMutation.reset();
   };
 
@@ -159,32 +185,29 @@ export default function FloorPlanPage() {
     const { name, value } = event.target;
     setValues((current) => ({ ...current, [name]: value }));
     setFormError(null);
+    setLastResult(null);
     if (bookMutation.isSuccess || bookMutation.isError) {
       bookMutation.reset();
     }
   };
 
   const startAnotherBooking = () => {
-    setValues({ date: '', start: '', end: '' });
+    setValues(emptyBookFormValues());
     setFormError(null);
+    setLastResult(null);
     bookMutation.reset();
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
     if (!selectedSpace || bookMutation.isSuccess) return;
-    const startsAt = toIsoDateTime(values.date, values.start);
-    const endsAt = toIsoDateTime(values.date, values.end);
-    if (!startsAt || !endsAt) {
-      setFormError('Indiquez une date (jj/mm/aaaa) et des heures en 24 h (HH:mm).');
+    const request = buildBookRequest({ spaceId: selectedSpace.id, values });
+    if (request.error) {
+      setFormError(request.error);
       return;
     }
     setFormError(null);
-    bookMutation.mutate({
-      spaceId: selectedSpace.id,
-      startsAt,
-      endsAt,
-    });
+    bookMutation.mutate(request);
   };
 
   const selectedEquipment = selectedSpace ? spaceEquipmentLabels(selectedSpace) : [];
@@ -396,65 +419,20 @@ export default function FloorPlanPage() {
             )}
 
             {bookingOpen && (
-              <form
-                className={styles.form}
-                aria-label={`Réserver ${selectedSpace.name}`}
+              <BookSpaceForm
+                ariaLabel={`Réserver ${selectedSpace.name}`}
+                values={values}
+                onChange={handleChange}
                 onSubmit={handleSubmit}
-                noValidate
-              >
-                {bookMutation.isSuccess && (
-                  <p role="status" className={styles.status}>
-                    Réservation confirmée.{' '}
-                    <Link to="/mes-reservations" className={styles.inlineLink}>
-                      Voir mes réservations
-                    </Link>
-                  </p>
-                )}
-
-                {(formError || bookMutation.isError) && (
-                  <p role="alert" className={styles.alert}>
-                    {formError ?? bookErrorMessage(bookMutation.error)}
-                  </p>
-                )}
-
-                <PickerTextField
-                  kind="date"
-                  label="Date"
-                  name="date"
-                  value={values.date}
-                  onChange={handleChange}
-                  required
-                  disabled={bookMutation.isSuccess}
-                />
-                <PickerTextField
-                  kind="time"
-                  label="Début"
-                  name="start"
-                  value={values.start}
-                  onChange={handleChange}
-                  required
-                  disabled={bookMutation.isSuccess}
-                />
-                <PickerTextField
-                  kind="time"
-                  label="Fin"
-                  name="end"
-                  value={values.end}
-                  onChange={handleChange}
-                  required
-                  disabled={bookMutation.isSuccess}
-                />
-
-                {bookMutation.isSuccess ? (
-                  <Button type="button" fullWidth onClick={startAnotherBooking}>
-                    Nouvelle réservation
-                  </Button>
-                ) : (
-                  <Button type="submit" fullWidth disabled={bookMutation.isPending}>
-                    {bookMutation.isPending ? 'Réservation…' : 'Confirmer'}
-                  </Button>
-                )}
-              </form>
+                isPending={bookMutation.isPending}
+                isSuccess={bookMutation.isSuccess}
+                errorMessage={
+                  formError ?? (bookMutation.isError ? bookErrorMessage(bookMutation.error) : null)
+                }
+                successMessage={successMessageFromResult(lastResult)}
+                conflicts={lastResult?.conflicts ?? []}
+                onStartAnother={startAnotherBooking}
+              />
             )}
           </>
         )}

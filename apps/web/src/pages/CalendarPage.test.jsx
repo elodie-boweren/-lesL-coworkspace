@@ -30,7 +30,7 @@ const WEEK = {
   ],
 };
 
-function mockCalendarFetch({ bookResult, bookStatus = 201 } = {}) {
+function mockCalendarFetch({ bookResult, recurringResult, bookStatus = 201 } = {}) {
   return vi.fn().mockImplementation((url, options) => {
     const path = String(url);
     if (path.includes('/availability/week')) {
@@ -38,6 +38,18 @@ function mockCalendarFetch({ bookResult, bookStatus = 201 } = {}) {
     }
     if (path.includes('/spaces')) {
       return Promise.resolve(jsonResponse(SPACES));
+    }
+    if (path === '/api/bookings/recurring' && options?.method === 'POST') {
+      return Promise.resolve(
+        jsonResponse(
+          recurringResult ?? {
+            recurringBookingId: 'series-1',
+            created: [{ id: 'b1' }, { id: 'b2' }, { id: 'b3' }, { id: 'b4' }],
+            conflicts: [{ date: '2027-03-22', code: 'SLOT_ALREADY_BOOKED' }],
+          },
+          bookStatus,
+        ),
+      );
     }
     if (path === '/api/bookings' && options?.method === 'POST') {
       return Promise.resolve(
@@ -54,6 +66,25 @@ function mockCalendarFetch({ bookResult, bookStatus = 201 } = {}) {
     }
     return Promise.resolve(jsonResponse({}));
   });
+}
+
+async function selectMondayMorningSlot() {
+  await screen.findByText(/10:00–11:00/);
+  const column = screen.getByTestId('day-column-2027-03-15');
+  vi.spyOn(column, 'getBoundingClientRect').mockReturnValue({
+    top: 0,
+    left: 0,
+    bottom: 275,
+    right: 100,
+    width: 100,
+    height: 275,
+    x: 0,
+    y: 0,
+    toJSON() {},
+  });
+  fireEvent.mouseDown(column, { clientY: 55, button: 0 });
+  fireEvent.mouseUp(column, { clientY: 55, button: 0 });
+  return screen.getByRole('form', { name: /réserver salle gamma/i });
 }
 
 describe('CalendarPage', () => {
@@ -88,26 +119,11 @@ describe('CalendarPage', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderWithRouter('/calendrier', { member: MEMBER });
 
-    await screen.findByText(/10:00–11:00/);
-    const column = screen.getByTestId('day-column-2027-03-15');
-    vi.spyOn(column, 'getBoundingClientRect').mockReturnValue({
-      top: 0,
-      left: 0,
-      bottom: 275,
-      right: 100,
-      width: 100,
-      height: 275,
-      x: 0,
-      y: 0,
-      toJSON() {},
-    });
-
-    fireEvent.mouseDown(column, { clientY: 55, button: 0 });
-    fireEvent.mouseUp(column, { clientY: 55, button: 0 });
-
+    const form = await selectMondayMorningSlot();
     expect(screen.getByText('nouveau créneau')).toBeInTheDocument();
-    const form = screen.getByRole('form', { name: /réserver salle gamma/i });
     expect(within(form).getByLabelText(/^date$/i)).toHaveValue('15/03/2027');
+    expect(within(form).getByLabelText(/^récurrence$/i)).toHaveValue('NONE');
+    expect(within(form).getByLabelText(/événement privé/i)).toBeChecked();
 
     await user.click(within(form).getByRole('button', { name: /confirmer la réservation/i }));
 
@@ -121,7 +137,42 @@ describe('CalendarPage', () => {
         spaceId: 'room-1',
         startsAt: expect.stringMatching(/T/),
         endsAt: expect.stringMatching(/T/),
+        visibility: 'PRIVATE',
       }),
     );
+  });
+
+  it('posts a weekly series with conflicts reported', async () => {
+    const fetchMock = mockCalendarFetch();
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderWithRouter('/calendrier', { member: MEMBER });
+
+    const form = await selectMondayMorningSlot();
+    await user.selectOptions(within(form).getByLabelText(/^récurrence$/i), 'WEEKLY');
+    expect(within(form).getByLabelText(/^récurrence$/i)).toHaveDisplayValue(/tous les lundis/i);
+    const untilField = within(form).getByRole('textbox', { name: /^jusqu'au$/i });
+    await user.clear(untilField);
+    await user.type(untilField, '12/04/2027');
+    await user.click(within(form).getByLabelText(/ouvert aux autres membres/i));
+    await user.click(within(form).getByRole('button', { name: /confirmer la réservation/i }));
+
+    expect(await screen.findByText(/4 réservations créées/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 créneau en conflit a été ignoré/i)).toBeInTheDocument();
+
+    const recurringCall = fetchMock.mock.calls.find(
+      ([url, options]) => url === '/api/bookings/recurring' && options?.method === 'POST',
+    );
+    expect(recurringCall).toBeTruthy();
+    expect(JSON.parse(recurringCall[1].body)).toEqual({
+      spaceId: 'room-1',
+      frequency: 'WEEKLY',
+      weekday: 1,
+      slotStart: expect.stringMatching(/^\d{2}:\d{2}$/),
+      slotEnd: expect.stringMatching(/^\d{2}:\d{2}$/),
+      startDate: '2027-03-15',
+      endDate: '2027-04-12',
+      visibility: 'PUBLIC',
+    });
   });
 });

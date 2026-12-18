@@ -6,9 +6,11 @@ import { apiDelete, apiGet, apiPatch, apiPost } from '../../lib/apiClient.js';
  *   GET  /bookings                 → own bookings
  *   GET  /occupancy                → live FREE/SOON/BUSY per space (sparse)
  *   GET  /availability/week?spaceId=&weekStart=YYYY-MM-DD
- *   POST /bookings  { spaceId, startsAt, endsAt }
+ *   POST /bookings  { spaceId, startsAt, endsAt, visibility? }
  *     201 → confirmed booking
  *     409 → slot/member conflict
+ *   POST /bookings/recurring  { spaceId, frequency, weekday?, slotStart, slotEnd, startDate, endDate, visibility? }
+ *     201 → { created, conflicts, recurringBookingId }
  *   PATCH /bookings/:id { startsAt, endsAt, spaceId? }
  *     200 → rescheduled booking
  *     409 → SLOT_ALREADY_BOOKED / MEMBER_ALREADY_BOOKED
@@ -29,8 +31,35 @@ export function listWeeklyAvailability({ spaceId, weekStart }) {
   return apiGet(`/availability/week?${params}`);
 }
 
-export function createBooking({ spaceId, startsAt, endsAt }) {
-  return apiPost('/bookings', { spaceId, startsAt, endsAt });
+export function createBooking({ spaceId, startsAt, endsAt, visibility }) {
+  return apiPost('/bookings', {
+    spaceId,
+    startsAt,
+    endsAt,
+    ...(visibility ? { visibility } : {}),
+  });
+}
+
+export function createRecurringBooking({
+  spaceId,
+  frequency,
+  weekday,
+  slotStart,
+  slotEnd,
+  startDate,
+  endDate,
+  visibility,
+}) {
+  return apiPost('/bookings/recurring', {
+    spaceId,
+    frequency,
+    ...(weekday != null ? { weekday } : {}),
+    slotStart,
+    slotEnd,
+    startDate,
+    endDate,
+    ...(visibility ? { visibility } : {}),
+  });
 }
 
 export function rescheduleBooking({ bookingId, startsAt, endsAt, spaceId }) {

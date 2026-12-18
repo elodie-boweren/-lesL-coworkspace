@@ -1,5 +1,6 @@
 const {
   createBookingBody,
+  createRecurringBookingBody,
   bookingIdParams,
   rescheduleBookingBody,
   weeklyAvailabilityQuery,
@@ -209,8 +210,53 @@ async function bookingRoutes(app) {
         spaceId: body.spaceId,
         startsAt: body.startsAt,
         endsAt: body.endsAt,
+        visibility: body.visibility,
       });
       return reply.code(201).send(toBookingResponse(booking));
+    },
+  );
+
+  app.post(
+    '/bookings/recurring',
+    {
+      onRequest: [app.authenticate],
+      schema: {
+        tags: ['Booking'],
+        summary: 'Create a recurring booking series (BK-09: conflicts reported, not fatal)',
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          required: ['spaceId', 'frequency', 'slotStart', 'slotEnd', 'startDate', 'endDate'],
+          properties: {
+            spaceId: { type: 'string', format: 'uuid' },
+            frequency: { type: 'string', enum: ['DAILY', 'WEEKLY', 'MONTHLY'] },
+            weekday: { type: 'integer', minimum: 1, maximum: 7 },
+            slotStart: { type: 'string', pattern: '^([01]\\d|2[0-3]):([0-5]\\d)$' },
+            slotEnd: { type: 'string', pattern: '^([01]\\d|2[0-3]):([0-5]\\d)$' },
+            startDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+            endDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = createRecurringBookingBody.parse(request.body ?? {});
+      const result = await app.booking.bookRecurringSlot({
+        memberId: request.user.sub,
+        spaceId: body.spaceId,
+        frequency: body.frequency,
+        weekday: body.weekday,
+        slotStart: body.slotStart,
+        slotEnd: body.slotEnd,
+        startDate: body.startDate,
+        endDate: body.endDate,
+        visibility: body.visibility,
+      });
+      return reply.code(201).send({
+        recurringBookingId: result.recurringBookingId,
+        created: result.created.map(toBookingResponse),
+        conflicts: result.conflicts,
+      });
     },
   );
 

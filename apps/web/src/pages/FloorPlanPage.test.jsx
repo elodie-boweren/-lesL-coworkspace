@@ -175,9 +175,9 @@ describe('FloorPlanPage book form (acceptance BK-A01)', () => {
       target: { value: '11:00' },
     });
 
-    expect(within(form).getByRole('textbox', { name: 'Date' })).toHaveValue('15/03/2027');
-    expect(within(form).getByRole('textbox', { name: 'Début' })).toHaveValue('10:00');
-    expect(within(form).getByRole('textbox', { name: 'Fin' })).toHaveValue('11:00');
+    expect(within(form).getByRole('textbox', { name: /^date$/i })).toHaveValue('15/03/2027');
+    expect(within(form).getByRole('textbox', { name: /^début$/i })).toHaveValue('10:00');
+    expect(within(form).getByRole('textbox', { name: /^fin$/i })).toHaveValue('11:00');
   });
 
   function mockBookFetch(postResult, postStatus = 201) {
@@ -210,14 +210,14 @@ describe('FloorPlanPage book form (acceptance BK-A01)', () => {
     await openBookForm(user);
 
     const form = screen.getByRole('form', { name: /réserver/i });
-    await user.type(within(form).getByRole('textbox', { name: 'Date' }), '15/03/2027');
-    fireEvent.change(within(form).getByRole('textbox', { name: 'Début' }), {
+    await user.type(within(form).getByRole('textbox', { name: /^date$/i }), '15/03/2027');
+    fireEvent.change(within(form).getByRole('textbox', { name: /^début$/i }), {
       target: { value: '10:00:00' },
     });
-    fireEvent.change(within(form).getByRole('textbox', { name: 'Fin' }), {
+    fireEvent.change(within(form).getByRole('textbox', { name: /^fin$/i }), {
       target: { value: '11:00:00' },
     });
-    await user.click(within(form).getByRole('button', { name: /confirmer/i }));
+    await user.click(within(form).getByRole('button', { name: /confirmer la réservation/i }));
 
     expect(await screen.findByRole('status')).toHaveTextContent(/réservation confirmée/i);
     const bookCall = fetchMock.mock.calls.find(
@@ -227,6 +227,7 @@ describe('FloorPlanPage book form (acceptance BK-A01)', () => {
       expect.objectContaining({
         startsAt: expect.stringMatching(/T/),
         endsAt: expect.stringMatching(/T/),
+        visibility: 'PRIVATE',
       }),
     );
   });
@@ -245,10 +246,10 @@ describe('FloorPlanPage book form (acceptance BK-A01)', () => {
     await openBookForm(user);
 
     const form = screen.getByRole('form', { name: /réserver/i });
-    await user.type(within(form).getByRole('textbox', { name: 'Date' }), '15/03/2027');
-    await user.type(within(form).getByRole('textbox', { name: 'Début' }), '10:00');
-    await user.type(within(form).getByRole('textbox', { name: 'Fin' }), '11:00');
-    await user.click(within(form).getByRole('button', { name: /confirmer/i }));
+    await user.type(within(form).getByRole('textbox', { name: /^date$/i }), '15/03/2027');
+    await user.type(within(form).getByRole('textbox', { name: /^début$/i }), '10:00');
+    await user.type(within(form).getByRole('textbox', { name: /^fin$/i }), '11:00');
+    await user.click(within(form).getByRole('button', { name: /confirmer la réservation/i }));
 
     expect(await screen.findByRole('status')).toHaveTextContent(/réservation confirmée/i);
 
@@ -259,6 +260,7 @@ describe('FloorPlanPage book form (acceptance BK-A01)', () => {
     expect(JSON.parse(bookCall[1].body)).toEqual(
       expect.objectContaining({
         spaceId: 'desk-1',
+        visibility: 'PRIVATE',
       }),
     );
     expect(bookCall[1].headers.Authorization).toBe('Bearer test-token');
@@ -279,10 +281,10 @@ describe('FloorPlanPage book form (acceptance BK-A01)', () => {
     await openBookForm(user);
 
     const form = screen.getByRole('form', { name: /réserver/i });
-    await user.type(within(form).getByRole('textbox', { name: 'Date' }), '15/03/2027');
-    await user.type(within(form).getByRole('textbox', { name: 'Début' }), '10:00');
-    await user.type(within(form).getByRole('textbox', { name: 'Fin' }), '11:00');
-    await user.click(within(form).getByRole('button', { name: /confirmer/i }));
+    await user.type(within(form).getByRole('textbox', { name: /^date$/i }), '15/03/2027');
+    await user.type(within(form).getByRole('textbox', { name: /^début$/i }), '10:00');
+    await user.type(within(form).getByRole('textbox', { name: /^fin$/i }), '11:00');
+    await user.click(within(form).getByRole('button', { name: /confirmer la réservation/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/déjà réservé/i);
   });

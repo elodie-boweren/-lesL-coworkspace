@@ -85,6 +85,19 @@ class BookingNotFoundError extends DomainError {
     super('BOOKING_NOT_FOUND', 'Réservation introuvable.');
   }
 }
+class InvalidRecurrenceRuleError extends DomainError {
+  constructor(message = 'La règle de récurrence est invalide.') {
+    super('INVALID_RECURRENCE_RULE', message);
+  }
+}
+class RecurrenceHorizonExceededError extends DomainError {
+  constructor() {
+    super(
+      'RECURRENCE_HORIZON_EXCEEDED',
+      `Une série récurrente ne peut pas dépasser ${BookingRules.MAX_RECURRENCE_MONTHS} mois.`,
+    );
+  }
+}
 
 module.exports = {
   InvalidTimeSlotError,
@@ -102,4 +115,6 @@ module.exports = {
   SpaceNotBookableError,
   SpaceNotFoundError,
   BookingNotFoundError,
+  InvalidRecurrenceRuleError,
+  RecurrenceHorizonExceededError,
 };

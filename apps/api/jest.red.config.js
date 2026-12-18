@@ -5,8 +5,6 @@ module.exports = {
   ...base,
   testPathIgnorePatterns: ['/node_modules/'],
   testMatch: [
-    '**/tests/bookRecurringSlot.test.js',
-    '**/tests/bookingRecurringRoutes.test.js',
     '**/tests/getDashboard.test.js',
     '**/tests/onRegistrationApproved.test.js',
     '**/tests/reportingRoutes.test.js',

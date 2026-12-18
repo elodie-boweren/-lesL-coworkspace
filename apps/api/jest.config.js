@@ -1,7 +1,5 @@
 /** Red TDD handoff specs (missing application/HTTP until colleagues implement). */
 const acceptanceRedSpecs = [
-  'bookRecurringSlot\\.test\\.js',
-  'bookingRecurringRoutes\\.test\\.js',
   'getDashboard\\.test\\.js',
   'onRegistrationApproved\\.test\\.js',
   'reportingRoutes\\.test\\.js',

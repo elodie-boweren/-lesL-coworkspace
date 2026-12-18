@@ -240,3 +240,27 @@ export function formatParisDayHeader(isoDate) {
     day: 'numeric',
   }).format(isoDateToNoonUtc(isoDate));
 }
+
+/** ISO weekday 1=Monday … 7=Sunday for an ISO `YYYY-MM-DD` (calendar day). */
+export function isoWeekdayFromIsoDate(isoDate) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate ?? ''));
+  if (!match) return null;
+  const js = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay();
+  return js === 0 ? 7 : js;
+}
+
+const WEEKDAY_LABELS_FR = {
+  1: 'lundis',
+  2: 'mardis',
+  3: 'mercredis',
+  4: 'jeudis',
+  5: 'vendredis',
+  6: 'samedis',
+  7: 'dimanches',
+};
+
+/** e.g. "tous les mardis" from ISO weekday. */
+export function weeklyRecurrenceLabel(isoWeekday) {
+  const label = WEEKDAY_LABELS_FR[isoWeekday];
+  return label ? `tous les ${label}` : 'toutes les semaines';
+}

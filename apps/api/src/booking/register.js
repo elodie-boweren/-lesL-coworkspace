@@ -5,6 +5,7 @@ const {
 } = require('../identity/infrastructure/prismaMemberRepository');
 const { createPrismaSpaceRepository } = require('../catalog/infrastructure/prismaSpaceRepository');
 const { createBookSpace } = require('./application/bookSpace');
+const { createBookRecurringSlot } = require('./application/bookRecurringSlot');
 const { createCancelBooking } = require('./application/cancelBooking');
 const {
   createCancelFutureBookingsForMember,
@@ -65,6 +66,10 @@ function registerBooking(app, { eventBus, ...overrides } = {}) {
 
   app.decorate('booking', {
     bookSpace: createBookSpace({
+      ...deps,
+      idGenerator: overrides.idGenerator,
+    }),
+    bookRecurringSlot: createBookRecurringSlot({
       ...deps,
       idGenerator: overrides.idGenerator,
     }),

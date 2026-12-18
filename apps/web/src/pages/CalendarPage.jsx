@@ -1,9 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import Button from '../components/ui/Button.jsx';
-import PickerTextField from '../components/ui/PickerTextField.jsx';
-import { createBooking, listWeeklyAvailability } from '../features/booking/bookingApi.js';
+import BookSpaceForm, {
+  RECURRENCE,
+  buildBookRequest,
+  emptyBookFormValues,
+} from '../features/booking/BookSpaceForm.jsx';
+import {
+  createBooking,
+  createRecurringBooking,
+  listWeeklyAvailability,
+} from '../features/booking/bookingApi.js';
 import { bookErrorMessage, catalogErrorMessage } from '../features/booking/errorMessages.js';
 import { listSpaces } from '../features/catalog/catalogApi.js';
 import {
@@ -15,7 +22,6 @@ import {
   isoInstantToFrDate,
   isoInstantToParisTime,
   startOfParisWeek,
-  toIsoDateTime,
 } from '../lib/parisDateTime.js';
 import styles from './CalendarPage.module.css';
 
@@ -70,12 +76,20 @@ function spaceMetaLine(space) {
   const equipment = spaceEquipmentLabels(space);
   const parts = [
     space.name,
-    space.capacity
-      ? `${space.capacity} place${space.capacity > 1 ? 's' : ''}`
-      : null,
+    space.capacity ? `${space.capacity} place${space.capacity > 1 ? 's' : ''}` : null,
     equipment.length > 0 ? equipment.join(', ') : null,
   ].filter(Boolean);
   return parts.join(' · ');
+}
+
+function successMessageFromResult(result) {
+  if (result?.created) {
+    const count = result.created.length;
+    if (count === 0) return 'Aucun créneau n’a pu être réservé.';
+    if (count === 1) return '1 réservation créée.';
+    return `${count} réservations créées.`;
+  }
+  return 'Réservation confirmée.';
 }
 
 export default function CalendarPage() {
@@ -84,8 +98,9 @@ export default function CalendarPage() {
   const [spaceId, setSpaceId] = useState('');
   const [selection, setSelection] = useState(null);
   const [drag, setDrag] = useState(null);
-  const [values, setValues] = useState({ date: '', start: '', end: '' });
+  const [values, setValues] = useState(() => emptyBookFormValues());
   const [formError, setFormError] = useState(null);
+  const [lastResult, setLastResult] = useState(null);
 
   const spacesQuery = useQuery({
     queryKey: ['spaces', 'calendar'],
@@ -114,28 +129,43 @@ export default function CalendarPage() {
 
   const slots = availabilityQuery.data?.slots ?? [];
 
+  const invalidateBookingQueries = () => {
+    queryClient.invalidateQueries({ queryKey: ['availability-week'] });
+    queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
+    queryClient.invalidateQueries({ queryKey: ['occupancy'] });
+  };
+
   const bookMutation = useMutation({
-    mutationFn: createBooking,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['availability-week'] });
-      queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
-      queryClient.invalidateQueries({ queryKey: ['occupancy'] });
+    mutationFn: async (request) => {
+      if (request.kind === 'recurring') {
+        return createRecurringBooking(request.payload);
+      }
+      return createBooking(request.payload);
+    },
+    onSuccess: (result) => {
+      setLastResult(result);
+      invalidateBookingQueries();
     },
   });
 
   const applySelectionToForm = (next) => {
     setSelection(next);
+    setLastResult(null);
     if (!next) {
-      setValues({ date: '', start: '', end: '' });
+      setValues(emptyBookFormValues());
       return;
     }
     const startMin = Math.min(next.startMin, next.endMin);
     const endMin = Math.max(next.startMin, next.endMin);
-    setValues({
+    setValues((current) => ({
+      ...emptyBookFormValues(),
       date: isoDateToFr(next.dayIso),
       start: minutesToTime(startMin),
       end: minutesToTime(endMin),
-    });
+      recurrence: current.recurrence ?? RECURRENCE.NONE,
+      untilDate: current.untilDate,
+      visibility: current.visibility,
+    }));
     setFormError(null);
     bookMutation.reset();
   };
@@ -184,26 +214,27 @@ export default function CalendarPage() {
     const { name, value } = event.target;
     setValues((current) => ({ ...current, [name]: value }));
     setFormError(null);
+    setLastResult(null);
     if (bookMutation.isSuccess || bookMutation.isError) bookMutation.reset();
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
     if (!selectedSpace || bookMutation.isSuccess) return;
-    const startsAt = toIsoDateTime(values.date, values.start);
-    const endsAt = toIsoDateTime(values.date, values.end);
-    if (!startsAt || !endsAt) {
-      setFormError('Indiquez une date (jj/mm/aaaa) et des heures en 24 h (hh:mm).');
+    const request = buildBookRequest({ spaceId: selectedSpace.id, values });
+    if (request.error) {
+      setFormError(request.error);
       return;
     }
     setFormError(null);
-    bookMutation.mutate({ spaceId: selectedSpace.id, startsAt, endsAt });
+    bookMutation.mutate(request);
   };
 
   const startAnother = () => {
     applySelectionToForm(null);
     bookMutation.reset();
     setFormError(null);
+    setLastResult(null);
   };
 
   const liveSelection = drag ?? selection;
@@ -359,62 +390,18 @@ export default function CalendarPage() {
         ) : (
           <>
             <p className={styles.detailMeta}>{spaceMetaLine(selectedSpace)}</p>
-            <form
-              className={styles.form}
-              aria-label={`Réserver ${selectedSpace.name}`}
+            <BookSpaceForm
+              ariaLabel={`Réserver ${selectedSpace.name}`}
+              values={values}
+              onChange={handleChange}
               onSubmit={handleSubmit}
-              noValidate
-            >
-              {bookMutation.isSuccess && (
-                <p role="status" className={styles.status}>
-                  Réservation confirmée.{' '}
-                  <Link to="/mes-reservations" className={styles.inlineLink}>
-                    Voir mes réservations
-                  </Link>
-                </p>
-              )}
-              {(formError || bookMutation.isError) && (
-                <p role="alert" className={styles.alert}>
-                  {formError ?? bookErrorMessage(bookMutation.error)}
-                </p>
-              )}
-              <PickerTextField
-                kind="date"
-                label="Date"
-                name="date"
-                value={values.date}
-                onChange={handleChange}
-                required
-                disabled={bookMutation.isSuccess}
-              />
-              <PickerTextField
-                kind="time"
-                label="Début"
-                name="start"
-                value={values.start}
-                onChange={handleChange}
-                required
-                disabled={bookMutation.isSuccess}
-              />
-              <PickerTextField
-                kind="time"
-                label="Fin"
-                name="end"
-                value={values.end}
-                onChange={handleChange}
-                required
-                disabled={bookMutation.isSuccess}
-              />
-              {bookMutation.isSuccess ? (
-                <Button type="button" fullWidth onClick={startAnother}>
-                  Nouvelle réservation
-                </Button>
-              ) : (
-                <Button type="submit" fullWidth disabled={bookMutation.isPending}>
-                  {bookMutation.isPending ? 'Réservation…' : 'Confirmer la réservation'}
-                </Button>
-              )}
-            </form>
+              isPending={bookMutation.isPending}
+              isSuccess={bookMutation.isSuccess}
+              errorMessage={formError ?? (bookMutation.isError ? bookErrorMessage(bookMutation.error) : null)}
+              successMessage={successMessageFromResult(lastResult)}
+              conflicts={lastResult?.conflicts ?? []}
+              onStartAnother={startAnother}
+            />
           </>
         )}
       </aside>
