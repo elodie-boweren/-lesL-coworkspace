@@ -9,19 +9,34 @@ const {
   SpaceNotFoundError,
 } = require('../domain/errors');
 const { BOOKING_CONFIRMED, bookingConfirmed } = require('../domain/events');
+const {
+  normalizeInviteeIds,
+  assertMeetingRoom,
+  resolveInvitees,
+  persistAndNotifyInvitations,
+} = require('./meetingInvitations');
 
 /**
  * BookSpace — create a confirmed booking for an active member on a bookable space.
  */
 function createBookSpace({
   bookingRepository,
+  inviteeRepository,
   memberDirectory,
   spaceDirectory,
   eventBus,
   now = () => new Date(),
   idGenerator = () => randomUUID(),
 }) {
-  return async function bookSpace({ memberId, spaceId, startsAt, endsAt, visibility, title } = {}) {
+  return async function bookSpace({
+    memberId,
+    spaceId,
+    startsAt,
+    endsAt,
+    visibility,
+    title,
+    inviteeIds,
+  } = {}) {
     const member = await memberDirectory.findById(memberId);
     if (!member || member.accountStatus !== AccountStatus.ACTIVE) {
       throw new MemberCannotBookError();
@@ -30,6 +45,17 @@ function createBookSpace({
     const space = await spaceDirectory.findById(spaceId);
     if (!space) throw new SpaceNotFoundError();
     if (space.isArchived) throw new SpaceNotBookableError();
+
+    const requestedInviteeIds = normalizeInviteeIds(inviteeIds);
+    let invitees = [];
+    if (requestedInviteeIds.length > 0) {
+      assertMeetingRoom(space);
+      invitees = await resolveInvitees({
+        inviteeIds: requestedInviteeIds,
+        organizerId: memberId,
+        memberDirectory,
+      });
+    }
 
     const timeSlot = TimeSlot.create({ start: startsAt, end: endsAt });
     const booking = Booking.book({
@@ -60,6 +86,17 @@ function createBookSpace({
         endsAt: booking.timeSlot.end,
       }),
     );
+
+    if (invitees.length > 0 && inviteeRepository) {
+      await persistAndNotifyInvitations({
+        inviteeRepository,
+        eventBus,
+        booking,
+        organizer: member,
+        space,
+        invitees,
+      });
+    }
 
     return booking;
   };

@@ -15,6 +15,7 @@ import {
 import { bookErrorMessage, catalogErrorMessage } from '../features/booking/errorMessages.js';
 import { nextFreeSlots } from '../features/booking/nextFreeSlots.js';
 import { listSpaces } from '../features/catalog/catalogApi.js';
+import { listMemberDirectory } from '../features/identity/identityApi.js';
 import { formatParisTime, formatParisTimeRange, startOfParisWeek } from '../lib/parisDateTime.js';
 import styles from './FloorPlanPage.module.css';
 
@@ -140,6 +141,12 @@ export default function FloorPlanPage() {
     queryKey: ['availability-week', selectedSpace?.id, weekStart],
     queryFn: () => listWeeklyAvailability({ spaceId: selectedSpace.id, weekStart }),
     enabled: Boolean(selectedSpace?.id) && !bookingOpen,
+  });
+
+  const directoryQuery = useQuery({
+    queryKey: ['member-directory'],
+    queryFn: listMemberDirectory,
+    enabled: bookingOpen && selectedSpace?.spaceType === 'MEETING_ROOM',
   });
 
   const freeSlots = useMemo(
@@ -465,6 +472,8 @@ export default function FloorPlanPage() {
               successMessage={successMessageFromResult(lastResult)}
               conflicts={lastResult?.conflicts ?? []}
               onStartAnother={startAnotherBooking}
+              showInvitees={selectedSpace.spaceType === 'MEETING_ROOM'}
+              inviteCandidates={Array.isArray(directoryQuery.data) ? directoryQuery.data : []}
             />
           </>
         )}

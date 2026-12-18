@@ -110,7 +110,7 @@ Client parameters (opening hours, durations, 1 h deadline) live in
 | BK-02 | A time slot cannot start in the past. |
 | BK-03 | **Two active bookings of the same space cannot overlap.** (core rule) |
 | BK-04 | Only an **active** member can book. |
-| BK-05 | One member books the whole space; other attendees are not modelled. Desk capacity is always 1 on `Space`. |
+| BK-05 | One member books the whole space; other attendees are not modelled. Desk capacity is always 1 on `Space`. Meeting-room organizers may email invitations to colleagues; invitees do not receive a booking. |
 | BK-06 | Only the owner (or an admin) can reschedule or cancel a booking. |
 | BK-07 | A booking cannot be rescheduled or cancelled less than 1 hour before it starts (so never once started). |
 | BK-08 | Rescheduling re-checks BK-01 to BK-05, ignoring the booking itself. |
@@ -121,10 +121,11 @@ Client parameters (opening hours, durations, 1 h deadline) live in
 **Use cases (application layer)**: `BookSpace`, `RescheduleBooking`,
 `CancelBooking`, `BookRecurringSlot`, `CancelRecurringBooking`,
 `GetWeeklyAvailability`, `ListMyBookings`, `GetBookingHistory`,
-`SearchAvailableSpaces`, `ExportMyBookingsPdf`
+`SearchAvailableSpaces`, `ExportMyBookingsPdf`, `InviteMeetingAttendees`
 
 **Domain events**: `BookingConfirmed`, `BookingRescheduled`,
-`BookingCancelled`
+`BookingCancelled`, `MeetingInvitationSent`, `MeetingInvitationCancelled`,
+`MeetingInvitationRescheduled`
 
 **Safety net in infrastructure**: a PostgreSQL exclusion constraint on
 `(space_id, tstzrange(start_at, end_at))` for active bookings. It guarantees
@@ -247,6 +248,7 @@ Read-only queries, no aggregates.
 | Liaison espace–équipement | `SpaceEquipment` | Association | catalog | N–N between `Space` and `Equipment`. |
 | Capacité / nombre de places | `Capacity` / `Space.capacity` | Value object | catalog | Max seats of a space (desk = 1). No headcount on Booking. |
 | Réservation | `Booking` | Entity (aggregate root) | booking | A member's booking of a space for a time slot. |
+| Invité de réunion | `BookingInvitee` | Association | booking | Colleague emailed about a meeting-room booking; no booking is created for them. |
 | Créneau horaire | `TimeSlot` | Value object | booking | Immutable `[start, end[` interval; knows `overlaps()`. |
 | Chevauchement | `overlaps()` | Method | booking | Two time slots share at least one instant. |
 | Double réservation | `double-booking` / `SlotAlreadyBookedError` | Domain error | booking | Forbidden overlap on the same space (BK-03). |

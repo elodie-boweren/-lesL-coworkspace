@@ -27,6 +27,8 @@ describe('OpenAPI / Swagger UI', () => {
     expect(spec.paths['/admin/members/{id}']?.patch).toBeTruthy();
     expect(spec.paths['/admin/members/{id}/photo']?.delete).toBeTruthy();
     expect(spec.paths['/admin/members/{id}/bookings']?.get).toBeTruthy();
+    expect(spec.paths['/members/directory']?.get).toBeTruthy();
+    expect(spec.paths['/bookings/{id}/invitations']?.post).toBeTruthy();
     expect(spec.paths['/spaces']).toBeTruthy();
     expect(spec.components.securitySchemes.bearerAuth).toBeTruthy();
   });

@@ -12,6 +12,13 @@ const { createOnPasswordResetRequested } = require('./application/onPasswordRese
 const { createOnBookingConfirmed } = require('./application/onBookingConfirmed');
 const { createOnBookingCancelled } = require('./application/onBookingCancelled');
 const { createOnBookingRescheduled } = require('./application/onBookingRescheduled');
+const { createOnMeetingInvitationSent } = require('./application/onMeetingInvitationSent');
+const {
+  createOnMeetingInvitationCancelled,
+} = require('./application/onMeetingInvitationCancelled');
+const {
+  createOnMeetingInvitationRescheduled,
+} = require('./application/onMeetingInvitationRescheduled');
 const { createEventBus } = require('../shared/eventBus');
 const {
   MEMBER_REGISTERED,
@@ -22,6 +29,9 @@ const {
   BOOKING_CONFIRMED,
   BOOKING_CANCELLED,
   BOOKING_RESCHEDULED,
+  MEETING_INVITATION_SENT,
+  MEETING_INVITATION_CANCELLED,
+  MEETING_INVITATION_RESCHEDULED,
 } = require('../booking/domain/events');
 
 /**
@@ -55,6 +65,15 @@ function registerNotification(app, opts = {}) {
   eventBus.subscribe(BOOKING_CONFIRMED, createOnBookingConfirmed({ emailSender }));
   eventBus.subscribe(BOOKING_CANCELLED, createOnBookingCancelled({ emailSender }));
   eventBus.subscribe(BOOKING_RESCHEDULED, createOnBookingRescheduled({ emailSender }));
+  eventBus.subscribe(MEETING_INVITATION_SENT, createOnMeetingInvitationSent({ emailSender }));
+  eventBus.subscribe(
+    MEETING_INVITATION_CANCELLED,
+    createOnMeetingInvitationCancelled({ emailSender }),
+  );
+  eventBus.subscribe(
+    MEETING_INVITATION_RESCHEDULED,
+    createOnMeetingInvitationRescheduled({ emailSender }),
+  );
 
   app.decorate('emailSender', emailSender);
   app.decorate('eventBus', eventBus);

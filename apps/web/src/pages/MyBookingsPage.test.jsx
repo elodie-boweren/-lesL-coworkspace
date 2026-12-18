@@ -254,6 +254,45 @@ describe('MyBookingsPage (acceptance BK-A16)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Impossible de joindre le serveur/i);
   });
 
+  it('sends later invitations for a meeting-room booking', async () => {
+    const roomBooking = {
+      ...BOOKINGS[1],
+      spaceType: 'MEETING_ROOM',
+      inviteeIds: [],
+    };
+    const fetchMock = vi.fn().mockImplementation((url, options) => {
+      const path = String(url);
+      if (path === '/api/bookings' && (!options || !options.method || options.method === 'GET')) {
+        return Promise.resolve(jsonResponse([roomBooking]));
+      }
+      if (path.includes('/members/directory')) {
+        return Promise.resolve(
+          jsonResponse([{ id: 'colleague-1', firstName: 'Grace', lastName: 'Hopper' }]),
+        );
+      }
+      if (path === '/api/bookings/booking-2/invitations' && options?.method === 'POST') {
+        return Promise.resolve(jsonResponse({ bookingId: 'booking-2', invitedCount: 1 }));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderWithRouter('/mes-reservations', { member: MEMBER });
+
+    const card = (await screen.findByText('Salle Ada')).closest('li');
+    expect(within(card).queryByRole('button', { name: /^inviter$/i })).toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: /^inviter$/i }));
+    await user.click(await within(card).findByRole('checkbox', { name: /grace hopper/i }));
+    await user.click(within(card).getByRole('button', { name: /envoyer les invitations/i }));
+
+    const inviteCall = fetchMock.mock.calls.find(
+      ([url, options]) =>
+        url === '/api/bookings/booking-2/invitations' && options?.method === 'POST',
+    );
+    expect(inviteCall).toBeTruthy();
+    expect(JSON.parse(inviteCall[1].body)).toEqual({ inviteeIds: ['colleague-1'] });
+  });
+
   it('highlights the booking from the search URL', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(BOOKINGS)));
     renderWithRouter('/mes-reservations?reservation=booking-2', { member: MEMBER });

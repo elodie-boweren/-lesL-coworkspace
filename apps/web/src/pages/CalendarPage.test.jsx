@@ -39,6 +39,14 @@ function mockCalendarFetch({ bookResult, recurringResult, bookStatus = 201 } = {
     if (path.includes('/spaces')) {
       return Promise.resolve(jsonResponse(SPACES));
     }
+    if (path.includes('/members/directory')) {
+      return Promise.resolve(
+        jsonResponse([
+          { id: 'colleague-1', firstName: 'Grace', lastName: 'Hopper' },
+          { id: 'colleague-2', firstName: 'Alan', lastName: 'Turing' },
+        ]),
+      );
+    }
     if (path === '/api/bookings/recurring' && options?.method === 'POST') {
       return Promise.resolve(
         jsonResponse(
@@ -140,6 +148,23 @@ describe('CalendarPage', () => {
         visibility: 'PRIVATE',
       }),
     );
+  });
+
+  it('lets the organizer invite colleagues when booking a meeting room', async () => {
+    const fetchMock = mockCalendarFetch();
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderWithRouter('/calendrier', { member: MEMBER });
+
+    const form = await selectMondayMorningSlot();
+    expect(await within(form).findByText('Grace Hopper')).toBeInTheDocument();
+    await user.click(within(form).getByRole('checkbox', { name: /grace hopper/i }));
+    await user.click(within(form).getByRole('button', { name: /confirmer la réservation/i }));
+
+    const bookCall = fetchMock.mock.calls.find(
+      ([url, options]) => url === '/api/bookings' && options?.method === 'POST',
+    );
+    expect(JSON.parse(bookCall[1].body).inviteeIds).toEqual(['colleague-1']);
   });
 
   it('posts a weekly series with conflicts reported', async () => {

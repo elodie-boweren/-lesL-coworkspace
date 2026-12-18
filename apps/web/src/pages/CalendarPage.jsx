@@ -14,6 +14,7 @@ import {
 } from '../features/booking/bookingApi.js';
 import { bookErrorMessage, catalogErrorMessage } from '../features/booking/errorMessages.js';
 import { listSpaces } from '../features/catalog/catalogApi.js';
+import { listMemberDirectory } from '../features/identity/identityApi.js';
 import {
   addDaysIso,
   formatParisDayHeader,
@@ -128,6 +129,13 @@ export default function CalendarPage() {
     queryKey: ['availability-week', spaceId, weekStart],
     queryFn: () => listWeeklyAvailability({ spaceId, weekStart }),
     enabled: Boolean(spaceId),
+  });
+
+  const showFormInvitees = selectedSpace?.spaceType === 'MEETING_ROOM';
+  const directoryQuery = useQuery({
+    queryKey: ['member-directory'],
+    queryFn: listMemberDirectory,
+    enabled: Boolean(showFormInvitees),
   });
 
   const slots = availabilityQuery.data?.slots ?? [];
@@ -412,6 +420,8 @@ export default function CalendarPage() {
               successMessage={successMessageFromResult(lastResult)}
               conflicts={lastResult?.conflicts ?? []}
               onStartAnother={startAnother}
+              showInvitees={selectedSpace.spaceType === 'MEETING_ROOM'}
+              inviteCandidates={Array.isArray(directoryQuery.data) ? directoryQuery.data : []}
             />
           </>
         )}

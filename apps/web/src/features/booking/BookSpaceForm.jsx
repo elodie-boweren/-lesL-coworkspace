@@ -9,6 +9,7 @@ import {
   toIsoDateTime,
   weeklyRecurrenceLabel,
 } from '../../lib/parisDateTime.js';
+import InviteePicker from './InviteePicker.jsx';
 import styles from './BookSpaceForm.module.css';
 
 export const RECURRENCE = Object.freeze({
@@ -38,12 +39,23 @@ export default function BookSpaceForm({
   successMessage = null,
   conflicts = [],
   onStartAnother,
+  showInvitees = false,
+  inviteCandidates = [],
 }) {
   const fieldId = useId();
   const startIso = frDateToIsoValue(values.date);
   const weekday = isoWeekdayFromIsoDate(startIso);
   const weeklyLabel = weeklyRecurrenceLabel(weekday);
   const isRecurring = values.recurrence !== RECURRENCE.NONE;
+  const canInvite = showInvitees && !isRecurring;
+
+  const toggleInvitee = (memberId) => {
+    const current = values.inviteeIds ?? [];
+    const next = current.includes(memberId)
+      ? current.filter((id) => id !== memberId)
+      : [...current, memberId];
+    onChange({ target: { name: 'inviteeIds', value: next } });
+  };
 
   return (
     <form className={styles.form} aria-label={ariaLabel} onSubmit={onSubmit} noValidate>
@@ -156,6 +168,21 @@ export default function BookSpaceForm({
         </label>
       </fieldset>
 
+      {canInvite && (
+        <InviteePicker
+          candidates={inviteCandidates}
+          selectedIds={values.inviteeIds ?? []}
+          onToggle={toggleInvitee}
+          disabled={disabled || isSuccess}
+        />
+      )}
+
+      {showInvitees && isRecurring && (
+        <p className={styles.warning}>
+          Les invitations par e-mail sont disponibles pour une réservation unique.
+        </p>
+      )}
+
       {isSuccess ? (
         <Button type="button" fullWidth onClick={onStartAnother}>
           Nouvelle réservation
@@ -178,6 +205,7 @@ export function emptyBookFormValues() {
     recurrence: RECURRENCE.NONE,
     untilDate: '',
     visibility: VISIBILITY.PRIVATE,
+    inviteeIds: [],
   };
 }
 
@@ -200,6 +228,7 @@ export function buildBookRequest({ spaceId, values }) {
     if (!startsAt || !endsAt) {
       return { error: 'Indiquez une date (jj/mm/aaaa) et des heures en 24 h (hh:mm).' };
     }
+    const inviteeIds = Array.isArray(values.inviteeIds) ? values.inviteeIds : [];
     return {
       kind: 'single',
       payload: {
@@ -207,6 +236,7 @@ export function buildBookRequest({ spaceId, values }) {
         startsAt,
         endsAt,
         visibility: values.visibility,
+        ...(inviteeIds.length > 0 ? { inviteeIds } : {}),
       },
     };
   }

@@ -1,11 +1,13 @@
 const { BookingNotFoundError } = require('../domain/errors');
 const { BOOKING_CANCELLED, bookingCancelled } = require('../domain/events');
+const { notifyInviteesCancelled } = require('./meetingInvitations');
 
 /**
  * CancelBooking — owner or admin cancels a confirmed booking (≥ 1 h before start).
  */
 function createCancelBooking({
   bookingRepository,
+  inviteeRepository,
   memberDirectory,
   spaceDirectory,
   eventBus,
@@ -36,6 +38,15 @@ function createCancelBooking({
         }),
       );
     }
+
+    await notifyInviteesCancelled({
+      inviteeRepository,
+      memberDirectory,
+      eventBus,
+      booking,
+      organizer: owner,
+      space,
+    });
 
     return booking;
   };

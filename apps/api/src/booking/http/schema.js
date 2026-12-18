@@ -9,6 +9,17 @@ const createBookingBody = z.object({
   startsAt: z.string().min(1, { error: 'Date de début requise.' }),
   endsAt: z.string().min(1, { error: 'Date de fin requise.' }),
   visibility: eventVisibility.optional(),
+  inviteeIds: z
+    .array(z.uuid({ error: 'Identifiant de membre invalide.' }))
+    .max(20, { error: 'Vous pouvez inviter au plus 20 collègues.' })
+    .optional(),
+});
+
+const inviteMeetingBody = z.object({
+  inviteeIds: z
+    .array(z.uuid({ error: 'Identifiant de membre invalide.' }))
+    .min(1, { error: 'Sélectionnez au moins un collègue à prévenir.' })
+    .max(20, { error: 'Vous pouvez inviter au plus 20 collègues.' }),
 });
 
 const bookingIdParams = z.object({
@@ -51,6 +62,7 @@ const createRecurringBookingBody = z.object({
 
 module.exports = {
   createBookingBody,
+  inviteMeetingBody,
   bookingIdParams,
   rescheduleBookingBody,
   weeklyAvailabilityQuery,

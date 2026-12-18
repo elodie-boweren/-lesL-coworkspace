@@ -5,10 +5,13 @@ import Button from '../components/ui/Button.jsx';
 import PickerTextField from '../components/ui/PickerTextField.jsx';
 import {
   cancelBooking,
+  inviteToMeeting,
   listMyBookings,
   rescheduleBooking,
 } from '../features/booking/bookingApi.js';
 import { bookErrorMessage } from '../features/booking/errorMessages.js';
+import InviteePicker from '../features/booking/InviteePicker.jsx';
+import { listMemberDirectory } from '../features/identity/identityApi.js';
 import {
   formatParisSlot,
   isoInstantToFrDate,
@@ -98,6 +101,9 @@ export default function MyBookingsPage() {
   const [editingId, setEditingId] = useState(null);
   const [editValues, setEditValues] = useState({ date: '', start: '', end: '' });
   const [editFormError, setEditFormError] = useState(null);
+  const [invitingId, setInvitingId] = useState(null);
+  const [inviteeIds, setInviteeIds] = useState([]);
+  const [inviteFormError, setInviteFormError] = useState(null);
 
   const bookingsQuery = useQuery({
     queryKey: ['my-bookings'],
@@ -120,6 +126,22 @@ export default function MyBookingsPage() {
       setEditFormError(null);
       queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
       queryClient.invalidateQueries({ queryKey: ['occupancy'] });
+    },
+  });
+
+  const directoryQuery = useQuery({
+    queryKey: ['member-directory'],
+    queryFn: listMemberDirectory,
+    enabled: Boolean(invitingId),
+  });
+
+  const inviteMutation = useMutation({
+    mutationFn: inviteToMeeting,
+    onSuccess: () => {
+      setInvitingId(null);
+      setInviteeIds([]);
+      setInviteFormError(null);
+      queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
     },
   });
 
@@ -159,12 +181,46 @@ export default function MyBookingsPage() {
     rescheduleMutation.reset();
   };
 
+  const closeInvite = () => {
+    setInvitingId(null);
+    setInviteeIds([]);
+    setInviteFormError(null);
+    inviteMutation.reset();
+  };
+
   const openEdit = (booking) => {
+    closeInvite();
     setEditingId(booking.id);
     setEditValues(bookingToFormValues(booking));
     setEditFormError(null);
     cancelMutation.reset();
     rescheduleMutation.reset();
+  };
+
+  const openInvite = (booking) => {
+    closeEdit();
+    setInvitingId(booking.id);
+    setInviteeIds([]);
+    setInviteFormError(null);
+    inviteMutation.reset();
+  };
+
+  const toggleInvitee = (memberId) => {
+    setInviteeIds((current) =>
+      current.includes(memberId) ? current.filter((id) => id !== memberId) : [...current, memberId],
+    );
+    setInviteFormError(null);
+    if (inviteMutation.isError) inviteMutation.reset();
+  };
+
+  const handleInvite = (event, booking) => {
+    event.preventDefault();
+    if (inviteeIds.length === 0) {
+      setInviteFormError('Sélectionnez au moins un collègue à prévenir.');
+      return;
+    }
+    setInviteFormError(null);
+    inviteMutation.mutate({ bookingId: booking.id, inviteeIds });
   };
 
   const handleEditChange = (event) => {
@@ -192,6 +248,7 @@ export default function MyBookingsPage() {
 
   const handleCancel = (bookingId) => {
     closeEdit();
+    closeInvite();
     cancelMutation.mutate(bookingId);
   };
 
@@ -215,6 +272,7 @@ export default function MyBookingsPage() {
           onClick={() => {
             setTabChoice({ forId: highlightedBookingId, tab: TAB.UPCOMING });
             closeEdit();
+            closeInvite();
           }}
         >
           À venir & en cours
@@ -230,6 +288,7 @@ export default function MyBookingsPage() {
           onClick={() => {
             setTabChoice({ forId: highlightedBookingId, tab: TAB.PAST });
             closeEdit();
+            closeInvite();
           }}
         >
           Passées
@@ -272,13 +331,22 @@ export default function MyBookingsPage() {
                 const cancelled = booking.status === 'CANCELLED';
                 const canModify =
                   activeTab === TAB.UPCOMING && booking.status === 'CONFIRMED' && !locked;
+                const canInvite =
+                  activeTab === TAB.UPCOMING &&
+                  booking.status === 'CONFIRMED' &&
+                  booking.spaceType === 'MEETING_ROOM' &&
+                  !isBookingPast(booking);
                 const isEditing = editingId === booking.id;
+                const isInviting = invitingId === booking.id;
                 const isCancelling =
                   cancelMutation.isPending && cancelMutation.variables === booking.id;
                 const isSaving =
                   rescheduleMutation.isPending &&
                   rescheduleMutation.variables?.bookingId === booking.id;
+                const isSendingInvites =
+                  inviteMutation.isPending && inviteMutation.variables?.bookingId === booking.id;
                 const spaceLabel = booking.spaceName ?? booking.spaceId;
+                const invitedCount = booking.inviteeIds?.length ?? 0;
 
                 return (
                   <li
@@ -310,6 +378,13 @@ export default function MyBookingsPage() {
                         {formatParisSlot(booking.startsAt, booking.endsAt)}
                       </p>
                       <p className={styles.status}>{statusLabel(booking)}</p>
+                      {invitedCount > 0 && (
+                        <p className={styles.inviteHint}>
+                          {invitedCount === 1
+                            ? '1 collègue prévenu par e-mail'
+                            : `${invitedCount} collègues prévenus par e-mail`}
+                        </p>
+                      )}
                       {imminent && (
                         <p className={styles.lockHint}>Modification fermée (&lt; 1 h)</p>
                       )}
@@ -371,26 +446,81 @@ export default function MyBookingsPage() {
                           </div>
                         </form>
                       )}
+
+                      {isInviting && (
+                        <form
+                          className={styles.editForm}
+                          aria-label={`Inviter des collègues pour ${spaceLabel}`}
+                          onSubmit={(event) => handleInvite(event, booking)}
+                          noValidate
+                        >
+                          <InviteePicker
+                            candidates={
+                              Array.isArray(directoryQuery.data) ? directoryQuery.data : []
+                            }
+                            selectedIds={inviteeIds}
+                            alreadyInvitedIds={booking.inviteeIds ?? []}
+                            onToggle={toggleInvitee}
+                            disabled={isSendingInvites}
+                          />
+                          {(inviteFormError || inviteMutation.isError) && (
+                            <p role="alert" className={styles.alert}>
+                              {inviteFormError ?? bookErrorMessage(inviteMutation.error)}
+                            </p>
+                          )}
+                          <div className={styles.editActions}>
+                            <Button type="submit" disabled={isSendingInvites}>
+                              {isSendingInvites ? 'Envoi…' : 'Envoyer les invitations'}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              disabled={isSendingInvites}
+                              onClick={closeInvite}
+                            >
+                              Fermer
+                            </Button>
+                          </div>
+                        </form>
+                      )}
                     </div>
 
-                    {canModify && !isEditing && (
+                    {!isEditing && !isInviting && (canModify || canInvite) && (
                       <div className={styles.cardActions}>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          disabled={cancelMutation.isPending || rescheduleMutation.isPending}
-                          onClick={() => openEdit(booking)}
-                        >
-                          Modifier
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          disabled={cancelMutation.isPending || rescheduleMutation.isPending}
-                          onClick={() => handleCancel(booking.id)}
-                        >
-                          {isCancelling ? 'Annulation…' : 'Annuler'}
-                        </Button>
+                        {canInvite && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={
+                              cancelMutation.isPending ||
+                              rescheduleMutation.isPending ||
+                              inviteMutation.isPending
+                            }
+                            onClick={() => openInvite(booking)}
+                          >
+                            Inviter
+                          </Button>
+                        )}
+                        {canModify && (
+                          <>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              disabled={cancelMutation.isPending || rescheduleMutation.isPending}
+                              onClick={() => openEdit(booking)}
+                            >
+                              Modifier
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              disabled={cancelMutation.isPending || rescheduleMutation.isPending}
+                              onClick={() => handleCancel(booking.id)}
+                            >
+                              {isCancelling ? 'Annulation…' : 'Annuler'}
+                            </Button>
+                          </>
+                        )}
                       </div>
                     )}
                   </li>

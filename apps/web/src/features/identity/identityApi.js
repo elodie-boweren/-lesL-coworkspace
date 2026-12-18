@@ -81,3 +81,8 @@ export async function uploadProfilePhoto(file) {
   const profile = await apiUpload('/auth/me/photo', body);
   return toSessionMember(profile);
 }
+
+/** Active colleagues (names only) for meeting invitations. */
+export function listMemberDirectory() {
+  return apiGet('/members/directory');
+}

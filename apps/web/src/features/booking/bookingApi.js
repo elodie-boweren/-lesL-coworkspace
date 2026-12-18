@@ -6,9 +6,10 @@ import { apiDelete, apiGet, apiPatch, apiPost } from '../../lib/apiClient.js';
  *   GET  /bookings                 → own bookings
  *   GET  /occupancy                → live FREE/SOON/BUSY per space (sparse)
  *   GET  /availability/week?spaceId=&weekStart=YYYY-MM-DD
- *   POST /bookings  { spaceId, startsAt, endsAt, visibility? }
+ *   POST /bookings  { spaceId, startsAt, endsAt, visibility?, inviteeIds? }
  *     201 → confirmed booking
  *     409 → slot/member conflict
+ *   POST /bookings/:id/invitations { inviteeIds }
  *   POST /bookings/recurring  { spaceId, frequency, weekday?, slotStart, slotEnd, startDate, endDate, visibility? }
  *     201 → { created, conflicts, recurringBookingId }
  *   PATCH /bookings/:id { startsAt, endsAt, spaceId? }
@@ -31,13 +32,18 @@ export function listWeeklyAvailability({ spaceId, weekStart }) {
   return apiGet(`/availability/week?${params}`);
 }
 
-export function createBooking({ spaceId, startsAt, endsAt, visibility }) {
+export function createBooking({ spaceId, startsAt, endsAt, visibility, inviteeIds }) {
   return apiPost('/bookings', {
     spaceId,
     startsAt,
     endsAt,
     ...(visibility ? { visibility } : {}),
+    ...(inviteeIds?.length ? { inviteeIds } : {}),
   });
+}
+
+export function inviteToMeeting({ bookingId, inviteeIds }) {
+  return apiPost(`/bookings/${bookingId}/invitations`, { inviteeIds });
 }
 
 export function createRecurringBooking({

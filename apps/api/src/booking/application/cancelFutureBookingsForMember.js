@@ -1,4 +1,5 @@
 const { BOOKING_CANCELLED, bookingCancelled } = require('../domain/events');
+const { notifyInviteesCancelled } = require('./meetingInvitations');
 
 /**
  * Cancel all confirmed future bookings for a member (account deactivation).
@@ -6,6 +7,7 @@ const { BOOKING_CANCELLED, bookingCancelled } = require('../domain/events');
  */
 function createCancelFutureBookingsForMember({
   bookingRepository,
+  inviteeRepository,
   memberDirectory,
   spaceDirectory,
   eventBus,
@@ -29,24 +31,37 @@ function createCancelFutureBookingsForMember({
       cancelledCount += 1;
 
       const space = await spaceDirectory.findById(booking.spaceId);
-      if (!owner?.email || !space?.name) continue;
+      if (owner?.email && space?.name) {
+        try {
+          await eventBus.publish(
+            BOOKING_CANCELLED,
+            bookingCancelled({
+              bookingId: booking.id,
+              memberId: booking.memberId,
+              email: owner.email,
+              firstName: owner.firstName,
+              lastName: owner.lastName,
+              spaceName: space.name,
+              startsAt: booking.timeSlot.start,
+              endsAt: booking.timeSlot.end,
+            }),
+          );
+        } catch (err) {
+          logger.error?.({ err }, 'BookingCancelled handlers failed after deactivation');
+        }
+      }
 
       try {
-        await eventBus.publish(
-          BOOKING_CANCELLED,
-          bookingCancelled({
-            bookingId: booking.id,
-            memberId: booking.memberId,
-            email: owner.email,
-            firstName: owner.firstName,
-            lastName: owner.lastName,
-            spaceName: space.name,
-            startsAt: booking.timeSlot.start,
-            endsAt: booking.timeSlot.end,
-          }),
-        );
+        await notifyInviteesCancelled({
+          inviteeRepository,
+          memberDirectory,
+          eventBus,
+          booking,
+          organizer: owner,
+          space,
+        });
       } catch (err) {
-        logger.error?.({ err }, 'BookingCancelled handlers failed after deactivation');
+        logger.error?.({ err }, 'Meeting invitation cancel handlers failed after deactivation');
       }
     }
 

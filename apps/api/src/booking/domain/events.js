@@ -1,8 +1,11 @@
-/** @typedef {'BookingConfirmed' | 'BookingCancelled' | 'BookingRescheduled'} BookingEventName */
+/** @typedef {'BookingConfirmed' | 'BookingCancelled' | 'BookingRescheduled' | 'MeetingInvitationSent' | 'MeetingInvitationCancelled' | 'MeetingInvitationRescheduled'} BookingEventName */
 
 const BOOKING_CONFIRMED = 'BookingConfirmed';
 const BOOKING_CANCELLED = 'BookingCancelled';
 const BOOKING_RESCHEDULED = 'BookingRescheduled';
+const MEETING_INVITATION_SENT = 'MeetingInvitationSent';
+const MEETING_INVITATION_CANCELLED = 'MeetingInvitationCancelled';
+const MEETING_INVITATION_RESCHEDULED = 'MeetingInvitationRescheduled';
 
 /**
  * @param {{ firstName?: string, lastName?: string, memberName?: string }} props
@@ -129,11 +132,119 @@ function bookingRescheduled(props) {
   };
 }
 
+function requireInvitees(invitees) {
+  if (!Array.isArray(invitees) || invitees.length === 0) {
+    throw new Error('meeting invitation event requires invitees');
+  }
+  for (const invitee of invitees) {
+    if (!invitee?.email) throw new Error('meeting invitation invitee requires email');
+  }
+}
+
+/**
+ * Emitted after invitees are persisted for a meeting-room booking.
+ * Notifications: invitation email to each invitee (no booking created for them).
+ */
+function meetingInvitationSent(props) {
+  if (!props.spaceName) throw new Error('meetingInvitationSent requires spaceName');
+  if (props.startsAt == null || props.endsAt == null) {
+    throw new Error('meetingInvitationSent requires startsAt and endsAt');
+  }
+  requireInvitees(props.invitees);
+
+  return {
+    type: MEETING_INVITATION_SENT,
+    occurredAt: new Date().toISOString(),
+    bookingId: props.bookingId,
+    organizerName: resolveMemberName({
+      memberName: props.organizerName,
+      firstName: props.firstName,
+      lastName: props.lastName,
+    }),
+    spaceName: props.spaceName,
+    startsAt: props.startsAt,
+    endsAt: props.endsAt,
+    title: props.title ?? null,
+    invitees: props.invitees.map((invitee) => ({
+      memberId: invitee.memberId,
+      email: invitee.email,
+      memberName: resolveMemberName(invitee),
+    })),
+  };
+}
+
+function meetingInvitationCancelled(props) {
+  if (!props.spaceName) throw new Error('meetingInvitationCancelled requires spaceName');
+  if (props.startsAt == null || props.endsAt == null) {
+    throw new Error('meetingInvitationCancelled requires startsAt and endsAt');
+  }
+  requireInvitees(props.invitees);
+
+  return {
+    type: MEETING_INVITATION_CANCELLED,
+    occurredAt: new Date().toISOString(),
+    bookingId: props.bookingId,
+    organizerName: resolveMemberName({
+      memberName: props.organizerName,
+      firstName: props.firstName,
+      lastName: props.lastName,
+    }),
+    spaceName: props.spaceName,
+    startsAt: props.startsAt,
+    endsAt: props.endsAt,
+    title: props.title ?? null,
+    invitees: props.invitees.map((invitee) => ({
+      memberId: invitee.memberId,
+      email: invitee.email,
+      memberName: resolveMemberName(invitee),
+    })),
+  };
+}
+
+function meetingInvitationRescheduled(props) {
+  if (!props.spaceName) throw new Error('meetingInvitationRescheduled requires spaceName');
+  if (props.startsAt == null || props.endsAt == null) {
+    throw new Error('meetingInvitationRescheduled requires startsAt and endsAt');
+  }
+  if (props.previousStartsAt == null || props.previousEndsAt == null) {
+    throw new Error('meetingInvitationRescheduled requires previousStartsAt and previousEndsAt');
+  }
+  requireInvitees(props.invitees);
+
+  return {
+    type: MEETING_INVITATION_RESCHEDULED,
+    occurredAt: new Date().toISOString(),
+    bookingId: props.bookingId,
+    organizerName: resolveMemberName({
+      memberName: props.organizerName,
+      firstName: props.firstName,
+      lastName: props.lastName,
+    }),
+    spaceName: props.spaceName,
+    startsAt: props.startsAt,
+    endsAt: props.endsAt,
+    previousStartsAt: props.previousStartsAt,
+    previousEndsAt: props.previousEndsAt,
+    title: props.title ?? null,
+    invitees: props.invitees.map((invitee) => ({
+      memberId: invitee.memberId,
+      email: invitee.email,
+      memberName: resolveMemberName(invitee),
+    })),
+  };
+}
+
 module.exports = {
   BOOKING_CONFIRMED,
   BOOKING_CANCELLED,
   BOOKING_RESCHEDULED,
+  MEETING_INVITATION_SENT,
+  MEETING_INVITATION_CANCELLED,
+  MEETING_INVITATION_RESCHEDULED,
   bookingConfirmed,
   bookingCancelled,
   bookingRescheduled,
+  meetingInvitationSent,
+  meetingInvitationCancelled,
+  meetingInvitationRescheduled,
 };

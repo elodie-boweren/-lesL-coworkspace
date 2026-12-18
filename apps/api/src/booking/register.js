@@ -1,6 +1,12 @@
 const { prisma } = require('../shared/prisma');
 const { createPrismaBookingRepository } = require('./infrastructure/prismaBookingRepository');
 const {
+  createPrismaBookingInviteeRepository,
+} = require('./infrastructure/prismaBookingInviteeRepository');
+const {
+  createInMemoryBookingInviteeRepository,
+} = require('./infrastructure/inMemoryBookingInviteeRepository');
+const {
   createPrismaMemberRepository,
 } = require('../identity/infrastructure/prismaMemberRepository');
 const { createPrismaSpaceRepository } = require('../catalog/infrastructure/prismaSpaceRepository');
@@ -15,6 +21,7 @@ const { createListMyBookings } = require('./application/listMyBookings');
 const { createListSpaceOccupancy } = require('./application/listSpaceOccupancy');
 const { createGetWeeklyAvailability } = require('./application/getWeeklyAvailability');
 const { createSendBookingReminders } = require('./application/sendBookingReminders');
+const { createInviteMeetingAttendees } = require('./application/meetingInvitations');
 const { createPrismaReminderLog } = require('../notification/infrastructure/prismaReminderLog');
 
 function createMemberDirectory(memberRepository) {
@@ -42,6 +49,7 @@ function createSpaceDirectory(spaceRepository) {
         id: space.id,
         name: space.name,
         isArchived: space.isArchived,
+        spaceType: space.spaceType,
       };
     },
   };
@@ -49,6 +57,11 @@ function createSpaceDirectory(spaceRepository) {
 
 function registerBooking(app, { eventBus, ...overrides } = {}) {
   const bookingRepository = overrides.bookingRepository ?? createPrismaBookingRepository(prisma);
+  const inviteeRepository =
+    overrides.inviteeRepository ??
+    (overrides.bookingRepository
+      ? createInMemoryBookingInviteeRepository()
+      : createPrismaBookingInviteeRepository(prisma));
   const memberDirectory =
     overrides.memberDirectory ??
     createMemberDirectory(overrides.memberRepository ?? createPrismaMemberRepository(prisma));
@@ -60,6 +73,7 @@ function registerBooking(app, { eventBus, ...overrides } = {}) {
 
   const deps = {
     bookingRepository,
+    inviteeRepository,
     memberDirectory,
     spaceDirectory,
     eventBus: bus,
@@ -81,9 +95,11 @@ function registerBooking(app, { eventBus, ...overrides } = {}) {
       logger: app.log,
     }),
     rescheduleBooking: createRescheduleBooking(deps),
+    inviteMeetingAttendees: createInviteMeetingAttendees(deps),
     listMyBookings: createListMyBookings({
       bookingRepository,
       spaceDirectory,
+      inviteeRepository,
     }),
     listSpaceOccupancy: createListSpaceOccupancy({
       bookingRepository,

@@ -98,6 +98,24 @@ class RecurrenceHorizonExceededError extends DomainError {
     );
   }
 }
+class InvitationsOnlyForMeetingRoomsError extends DomainError {
+  constructor() {
+    super(
+      'INVITATIONS_ONLY_FOR_MEETING_ROOMS',
+      'Les invitations par e-mail sont réservées aux salles de réunion.',
+    );
+  }
+}
+class InvalidInviteeError extends DomainError {
+  constructor(message = 'Un des collègues sélectionnés est introuvable ou inactif.') {
+    super('INVALID_INVITEE', message);
+  }
+}
+class BookingAlreadyEndedError extends DomainError {
+  constructor() {
+    super('BOOKING_ALREADY_ENDED', 'Cette réservation est déjà terminée.');
+  }
+}
 
 module.exports = {
   InvalidTimeSlotError,
@@ -117,4 +135,7 @@ module.exports = {
   BookingNotFoundError,
   InvalidRecurrenceRuleError,
   RecurrenceHorizonExceededError,
+  InvitationsOnlyForMeetingRoomsError,
+  InvalidInviteeError,
+  BookingAlreadyEndedError,
 };

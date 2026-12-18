@@ -2,6 +2,7 @@ const { z } = require('zod');
 const {
   createBookingBody,
   createRecurringBookingBody,
+  inviteMeetingBody,
   bookingIdParams,
   rescheduleBookingBody,
   weeklyAvailabilityQuery,
@@ -37,11 +38,13 @@ function toListedBookingResponse(item) {
     memberId: item.memberId,
     spaceId: item.spaceId,
     spaceName: item.spaceName,
+    spaceType: item.spaceType ?? null,
     startsAt: item.startsAt.toISOString(),
     endsAt: item.endsAt.toISOString(),
     status: item.status,
     visibility: item.visibility,
     title: item.title,
+    inviteeIds: item.inviteeIds ?? [],
   };
 }
 
@@ -64,9 +67,13 @@ async function bookingRoutes(app) {
                 memberId: { type: 'string' },
                 spaceId: { type: 'string' },
                 spaceName: { type: ['string', 'null'] },
+                spaceType: { type: ['string', 'null'] },
                 startsAt: { type: 'string' },
                 endsAt: { type: 'string' },
                 status: { type: 'string' },
+                visibility: { type: 'string' },
+                title: { type: ['string', 'null'] },
+                inviteeIds: { type: 'array', items: { type: 'string' } },
               },
             },
           },
@@ -214,6 +221,12 @@ async function bookingRoutes(app) {
             spaceId: { type: 'string', format: 'uuid' },
             startsAt: { type: 'string', format: 'date-time' },
             endsAt: { type: 'string', format: 'date-time' },
+            visibility: { type: 'string', enum: ['PUBLIC', 'PRIVATE'] },
+            inviteeIds: {
+              type: 'array',
+              items: { type: 'string', format: 'uuid' },
+              maxItems: 20,
+            },
           },
         },
         response: {
@@ -239,8 +252,47 @@ async function bookingRoutes(app) {
         startsAt: body.startsAt,
         endsAt: body.endsAt,
         visibility: body.visibility,
+        inviteeIds: body.inviteeIds,
       });
       return reply.code(201).send(toBookingResponse(booking));
+    },
+  );
+
+  app.post(
+    '/bookings/:id/invitations',
+    {
+      onRequest: [app.authenticate],
+      schema: {
+        tags: ['Booking'],
+        summary: 'Email meeting invitations for a room booking (no attendee bookings)',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: { id: { type: 'string', format: 'uuid' } },
+        },
+        body: {
+          type: 'object',
+          required: ['inviteeIds'],
+          properties: {
+            inviteeIds: {
+              type: 'array',
+              items: { type: 'string', format: 'uuid' },
+              minItems: 1,
+              maxItems: 20,
+            },
+          },
+        },
+      },
+    },
+    async (request) => {
+      const { id } = bookingIdParams.parse(request.params);
+      const body = inviteMeetingBody.parse(request.body ?? {});
+      return app.booking.inviteMeetingAttendees({
+        bookingId: id,
+        organizerId: request.user.sub,
+        inviteeIds: body.inviteeIds,
+      });
     },
   );
 

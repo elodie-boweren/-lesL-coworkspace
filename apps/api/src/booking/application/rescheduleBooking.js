@@ -6,12 +6,14 @@ const {
   SpaceNotBookableError,
 } = require('../domain/errors');
 const { BOOKING_RESCHEDULED, bookingRescheduled } = require('../domain/events');
+const { notifyInviteesRescheduled } = require('./meetingInvitations');
 
 /**
  * RescheduleBooking — move a booking to a new slot (and optionally another space).
  */
 function createRescheduleBooking({
   bookingRepository,
+  inviteeRepository,
   memberDirectory,
   spaceDirectory,
   eventBus,
@@ -66,6 +68,16 @@ function createRescheduleBooking({
         }),
       );
     }
+
+    await notifyInviteesRescheduled({
+      inviteeRepository,
+      memberDirectory,
+      eventBus,
+      booking,
+      organizer: owner,
+      space,
+      previousTimeSlot,
+    });
 
     return booking;
   };

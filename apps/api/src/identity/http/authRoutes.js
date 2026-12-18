@@ -7,7 +7,31 @@ const {
   updateProfileBody,
 } = require('./schema');
 
+function toDirectoryMember(member) {
+  return {
+    id: member.id,
+    firstName: member.firstName,
+    lastName: member.lastName,
+  };
+}
+
 async function authRoutes(app) {
+  app.get(
+    '/members/directory',
+    {
+      onRequest: [app.authenticate],
+      schema: {
+        tags: ['Auth'],
+        summary: 'Active colleagues for meeting invitations (names only, excludes self)',
+        security: [{ bearerAuth: [] }],
+      },
+    },
+    async (request) => {
+      const members = await app.identity.listMembers({ status: 'ACTIVE' });
+      return members.filter((member) => member.id !== request.user.sub).map(toDirectoryMember);
+    },
+  );
+
   app.post(
     '/auth/register',
     {

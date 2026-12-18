@@ -228,6 +228,100 @@ function emailVerificationEmail({ to, memberName, verificationUrl }) {
   };
 }
 
+function meetingInvitationEmail({
+  to,
+  memberName,
+  organizerName,
+  spaceName,
+  startsAt,
+  endsAt,
+  title,
+}) {
+  const when = formatSlot(startsAt, endsAt);
+  const organizer = organizerName || 'Un collègue';
+  return {
+    to,
+    subject: `Invitation — ${spaceName} — CoWork'Space`,
+    text: [
+      greet(memberName),
+      '',
+      `${organizer} vous invite à une réunion.`,
+      title ? `Objet : ${title}` : null,
+      `Espace : ${spaceName}`,
+      `Créneau : ${when}`,
+      '',
+      'Cette invitation ne crée pas de réservation sur votre calendrier.',
+      '',
+      "L'équipe CoWork'Space",
+    ]
+      .filter((line) => line !== null)
+      .join('\n'),
+  };
+}
+
+function meetingInvitationCancelledEmail({
+  to,
+  memberName,
+  organizerName,
+  spaceName,
+  startsAt,
+  endsAt,
+  title,
+}) {
+  const when = formatSlot(startsAt, endsAt);
+  const organizer = organizerName || 'l’organisateur';
+  return {
+    to,
+    subject: `Réunion annulée — ${spaceName} — CoWork'Space`,
+    text: [
+      greet(memberName),
+      '',
+      `La réunion à laquelle ${organizer} vous avait invité a été annulée.`,
+      title ? `Objet : ${title}` : null,
+      `Espace : ${spaceName}`,
+      `Créneau : ${when}`,
+      '',
+      "L'équipe CoWork'Space",
+    ]
+      .filter((line) => line !== null)
+      .join('\n'),
+  };
+}
+
+function meetingInvitationRescheduledEmail({
+  to,
+  memberName,
+  organizerName,
+  spaceName,
+  startsAt,
+  endsAt,
+  previousStartsAt,
+  previousEndsAt,
+  title,
+}) {
+  const when = formatSlot(startsAt, endsAt);
+  const previous =
+    previousStartsAt && previousEndsAt ? formatSlot(previousStartsAt, previousEndsAt) : null;
+  const organizer = organizerName || 'l’organisateur';
+  return {
+    to,
+    subject: `Réunion déplacée — ${spaceName} — CoWork'Space`,
+    text: [
+      greet(memberName),
+      '',
+      `La réunion à laquelle ${organizer} vous avait invité a été déplacée.`,
+      title ? `Objet : ${title}` : null,
+      `Espace : ${spaceName}`,
+      previous ? `Ancien créneau : ${previous}` : null,
+      `Nouveau créneau : ${when}`,
+      '',
+      "L'équipe CoWork'Space",
+    ]
+      .filter((line) => line !== null)
+      .join('\n'),
+  };
+}
+
 function greet(memberName) {
   return `Bonjour ${memberName || ''},`.trim();
 }
@@ -256,6 +350,9 @@ module.exports = {
   bookingCancellationEmail,
   bookingModificationAcceptedEmail,
   bookingModificationRejectedEmail,
+  meetingInvitationEmail,
+  meetingInvitationCancelledEmail,
+  meetingInvitationRescheduledEmail,
   newMemberPendingEmail,
   registrationApprovedEmail,
   passwordResetEmail,
