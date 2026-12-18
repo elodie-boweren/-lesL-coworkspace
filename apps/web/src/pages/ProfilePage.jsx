@@ -1,14 +1,30 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import Button from '../components/ui/Button.jsx';
 import TextField from '../components/ui/TextField.jsx';
 import { useAuth } from '../features/identity/authContext.js';
-import { updateProfileErrorMessage } from '../features/identity/errorMessages.js';
-import { fetchCurrentMember, updateProfile } from '../features/identity/identityApi.js';
+import {
+  updateProfileErrorMessage,
+  updateProfilePhotoErrorMessage,
+} from '../features/identity/errorMessages.js';
+import {
+  fetchCurrentMember,
+  updateProfile,
+  uploadProfilePhoto,
+} from '../features/identity/identityApi.js';
 import { validateProfile } from '../features/identity/validation.js';
 import styles from './ProfilePage.module.css';
 
+function profileInitials(member) {
+  const fromName = [member?.firstName, member?.lastName]
+    .filter(Boolean)
+    .map((part) => part.trim()[0])
+    .join('');
+  return (fromName || member?.email?.[0] || '?').toUpperCase();
+}
+
 export default function ProfilePage() {
+  const queryClient = useQueryClient();
   const { member, updateMember } = useAuth();
   const [values, setValues] = useState({
     firstName: member?.firstName ?? '',
@@ -30,6 +46,7 @@ export default function ProfilePage() {
       firstName: profileQuery.data.firstName,
       lastName: profileQuery.data.lastName,
       phone: profileQuery.data.phone,
+      photoUrl: profileQuery.data.photoUrl ?? null,
     });
     setValues({
       firstName: profileQuery.data.firstName ?? '',
@@ -46,7 +63,16 @@ export default function ProfilePage() {
         firstName: profile.firstName,
         lastName: profile.lastName,
         phone: profile.phone,
+        photoUrl: profile.photoUrl ?? null,
       });
+    },
+  });
+
+  const photoMutation = useMutation({
+    mutationFn: uploadProfilePhoto,
+    onSuccess: (profile) => {
+      updateMember({ photoUrl: profile.photoUrl ?? null });
+      queryClient.invalidateQueries({ queryKey: ['auth', 'me', 'profile'] });
     },
   });
 
@@ -69,6 +95,16 @@ export default function ProfilePage() {
     });
   };
 
+  const handlePhotoChange = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || isDeactivated) return;
+    photoMutation.mutate(file);
+  };
+
+  const photoUrl = profileQuery.data?.photoUrl ?? member?.photoUrl ?? null;
+  const photoActionLabel = photoUrl ? 'Changer la photo' : 'Choisir une photo';
+
   return (
     <section className={styles.page} aria-labelledby="profile-title">
       <header className={styles.header}>
@@ -87,7 +123,44 @@ export default function ProfilePage() {
         </p>
       )}
 
-      <form className={styles.form} onSubmit={handleSubmit} noValidate aria-label="Modifier le profil">
+      <div className={styles.photoBlock}>
+        {photoUrl ? (
+          <img className={styles.photo} src={photoUrl} alt="Photo de profil" />
+        ) : (
+          <div className={styles.photoPlaceholder} aria-hidden="true">
+            {profileInitials(member)}
+          </div>
+        )}
+        <div className={styles.photoActions}>
+          <label className={styles.fileButton}>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handlePhotoChange}
+              disabled={photoMutation.isPending || isDeactivated}
+            />
+            {photoMutation.isPending ? 'Envoi…' : photoActionLabel}
+          </label>
+          <p className={styles.photoHint}>JPEG, PNG ou WebP — 5 Mo max.</p>
+        </div>
+        {photoMutation.isSuccess && (
+          <p role="status" className={styles.success}>
+            Photo enregistrée.
+          </p>
+        )}
+        {photoMutation.isError && (
+          <p role="alert" className={styles.alert}>
+            {updateProfilePhotoErrorMessage(photoMutation.error)}
+          </p>
+        )}
+      </div>
+
+      <form
+        className={styles.form}
+        onSubmit={handleSubmit}
+        noValidate
+        aria-label="Modifier le profil"
+      >
         {mutation.isSuccess && (
           <p role="status" className={styles.success}>
             Profil enregistré.

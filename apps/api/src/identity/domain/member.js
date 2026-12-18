@@ -17,6 +17,7 @@ class Member {
     firstName = null,
     lastName = null,
     phone = null,
+    photoUrl = null,
   }) {
     this.id = id;
     this.email = email instanceof EmailAddress ? email : EmailAddress.create(email);
@@ -26,6 +27,7 @@ class Member {
     this.firstName = firstName;
     this.lastName = lastName;
     this.phone = phone;
+    this.photoUrl = photoUrl ?? null;
   }
 
   /** Factory for a brand-new registration: always MEMBER + PENDING_EMAIL_VERIFICATION. */
@@ -49,6 +51,14 @@ class Member {
     if (phone !== undefined) this.phone = phone;
   }
 
+  setPhoto(photoUrl) {
+    this.photoUrl = photoUrl || null;
+  }
+
+  clearPhoto() {
+    this.photoUrl = null;
+  }
+
   verifyEmail() {
     if (this.accountStatus !== AccountStatus.PENDING_EMAIL_VERIFICATION) {
       throw new EmailAlreadyVerifiedError();
@@ -69,9 +79,7 @@ class Member {
   /** Admin deactivates an ACTIVE member (no login / booking). */
   deactivate() {
     if (this.accountStatus !== AccountStatus.ACTIVE) {
-      throw new InvalidAccountStatusError(
-        'Seuls les comptes actifs peuvent être désactivés.',
-      );
+      throw new InvalidAccountStatusError('Seuls les comptes actifs peuvent être désactivés.');
     }
     this.accountStatus = AccountStatus.INACTIVE;
   }
@@ -79,9 +87,7 @@ class Member {
   /** Admin restores an INACTIVE member to ACTIVE. */
   reactivate() {
     if (this.accountStatus !== AccountStatus.INACTIVE) {
-      throw new InvalidAccountStatusError(
-        'Seuls les comptes désactivés peuvent être réactivés.',
-      );
+      throw new InvalidAccountStatusError('Seuls les comptes désactivés peuvent être réactivés.');
     }
     this.accountStatus = AccountStatus.ACTIVE;
   }

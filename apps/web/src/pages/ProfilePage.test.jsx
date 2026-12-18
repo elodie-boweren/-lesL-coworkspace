@@ -11,6 +11,7 @@ function meResponse(overrides = {}) {
     firstName: MEMBER.firstName,
     lastName: MEMBER.lastName,
     phone: null,
+    photoUrl: null,
     ...overrides,
   };
 }
@@ -81,5 +82,74 @@ describe('ProfilePage', () => {
     expect(screen.getByLabelText(/^prénom$/i)).toBeDisabled();
     expect(screen.getByLabelText(/^nom$/i)).toBeDisabled();
     expect(screen.getByLabelText(/^téléphone$/i)).toBeDisabled();
+    expect(screen.getByLabelText(/choisir une photo/i)).toBeDisabled();
+  });
+
+  it('uploads a profile photo via POST /auth/me/photo', async () => {
+    let photoUrl = null;
+    const fetchMock = vi.fn().mockImplementation((url, options) => {
+      if (url === '/api/auth/me/photo' && options?.method === 'POST') {
+        photoUrl = '/uploads/members/camille.jpg';
+        return Promise.resolve(jsonResponse(meResponse({ photoUrl })));
+      }
+      if (url === '/api/auth/me') {
+        return Promise.resolve(jsonResponse(meResponse({ photoUrl })));
+      }
+      return Promise.resolve(jsonResponse([]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderWithRouter('/profil', { member: MEMBER });
+
+    expect(await screen.findByRole('heading', { name: /mon profil/i })).toBeInTheDocument();
+    const file = new File(['avatar'], 'avatar.jpg', { type: 'image/jpeg' });
+    await user.upload(screen.getByLabelText(/choisir une photo/i), file);
+
+    expect(await screen.findByRole('img', { name: /photo de profil/i })).toHaveAttribute(
+      'src',
+      '/uploads/members/camille.jpg',
+    );
+    expect(screen.getByText(/photo enregistrée/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/changer la photo/i)).toBeInTheDocument();
+
+    const uploadCall = fetchMock.mock.calls.find(
+      ([requestUrl, options]) => requestUrl === '/api/auth/me/photo' && options?.method === 'POST',
+    );
+    expect(uploadCall).toBeTruthy();
+    expect(uploadCall[1].body).toBeInstanceOf(FormData);
+  });
+
+  it('shows the current photo and lets the member replace it', async () => {
+    let photoUrl = '/uploads/members/camille.jpg';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url, options) => {
+        if (url === '/api/auth/me/photo' && options?.method === 'POST') {
+          photoUrl = '/uploads/members/camille-2.jpg';
+          return Promise.resolve(jsonResponse(meResponse({ photoUrl })));
+        }
+        if (url === '/api/auth/me') {
+          return Promise.resolve(jsonResponse(meResponse({ photoUrl })));
+        }
+        return Promise.resolve(jsonResponse([]));
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithRouter('/profil', {
+      member: { ...MEMBER, photoUrl: '/uploads/members/camille.jpg' },
+    });
+
+    expect(await screen.findByRole('img', { name: /photo de profil/i })).toHaveAttribute(
+      'src',
+      '/uploads/members/camille.jpg',
+    );
+
+    const file = new File(['next'], 'next.png', { type: 'image/png' });
+    await user.upload(screen.getByLabelText(/changer la photo/i), file);
+
+    expect(await screen.findByRole('img', { name: /photo de profil/i })).toHaveAttribute(
+      'src',
+      '/uploads/members/camille-2.jpg',
+    );
   });
 });

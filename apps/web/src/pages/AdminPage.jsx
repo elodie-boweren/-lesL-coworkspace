@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 import Button from '../components/ui/Button.jsx';
+import PickerTextField from '../components/ui/PickerTextField.jsx';
 import TextField from '../components/ui/TextField.jsx';
 import {
   approveMember,
@@ -8,24 +9,36 @@ import {
   attachEquipmentToSpace,
   clearSpacePhoto,
   createEquipment,
+  clearMemberPhoto,
   createSpace,
   deactivateMember,
   deleteEquipment,
   detachEquipmentFromSpace,
   exportBookingsPdf,
   fetchDashboard,
+  getMember,
   listEquipment,
+  listMemberBookings,
   listMembers,
   listPendingMembers,
   listSpaces,
   reactivateMember,
   unarchiveSpace,
   updateEquipment,
+  updateMember,
   updateSpace,
   uploadSpacePhoto,
 } from '../features/admin/adminApi.js';
 import { adminErrorMessage } from '../features/admin/errorMessages.js';
+import { cancelBooking, rescheduleBooking } from '../features/booking/bookingApi.js';
+import { bookErrorMessage } from '../features/booking/errorMessages.js';
 import { useAuth } from '../features/identity/authContext.js';
+import {
+  formatParisSlot,
+  isoInstantToFrDate,
+  isoInstantToParisTime,
+  toIsoDateTime,
+} from '../lib/parisDateTime.js';
 import styles from './AdminPage.module.css';
 
 function memberDisplayName(member) {
@@ -45,6 +58,32 @@ function spaceTypeLabel(spaceType) {
   return spaceType === 'MEETING_ROOM' ? 'Salle' : 'Poste';
 }
 
+function isUpcomingBooking(booking, now = new Date()) {
+  return booking.status === 'CONFIRMED' && new Date(booking.endsAt).getTime() > now.getTime();
+}
+
+const MODIFICATION_DEADLINE_MS = 60 * 60 * 1000;
+
+function isModificationLocked(booking, now = new Date()) {
+  if (booking.status !== 'CONFIRMED') return false;
+  return now.getTime() > new Date(booking.startsAt).getTime() - MODIFICATION_DEADLINE_MS;
+}
+
+function bookingToFormValues(booking) {
+  return {
+    date: isoInstantToFrDate(booking.startsAt),
+    start: isoInstantToParisTime(booking.startsAt),
+    end: isoInstantToParisTime(booking.endsAt),
+    spaceId: booking.spaceId,
+  };
+}
+
+function bookingStatusLabel(booking, now = new Date()) {
+  if (booking.status === 'CANCELLED') return 'Annulée';
+  if (isUpcomingBooking(booking, now)) return 'Confirmée';
+  return 'Terminée';
+}
+
 function invalidateCatalog(queryClient) {
   queryClient.invalidateQueries({ queryKey: ['admin', 'spaces'] });
   queryClient.invalidateQueries({ queryKey: ['admin', 'equipment'] });
@@ -55,6 +94,7 @@ export default function AdminPage() {
   const queryClient = useQueryClient();
   const { member: currentMember } = useAuth();
   const modalTitleId = useId();
+  const memberModalTitleId = useId();
   const [spaceForm, setSpaceForm] = useState({
     name: '',
     spaceType: 'MEETING_ROOM',
@@ -65,12 +105,22 @@ export default function AdminPage() {
   const [editingEquipmentId, setEditingEquipmentId] = useState(null);
   const [editingLabel, setEditingLabel] = useState('');
   const [selectedSpaceId, setSelectedSpaceId] = useState(null);
+  const [selectedMemberId, setSelectedMemberId] = useState(null);
+  const [memberForm, setMemberForm] = useState({ firstName: '', lastName: '', phone: '' });
+  const [editingBookingId, setEditingBookingId] = useState(null);
+  const [bookingEditForm, setBookingEditForm] = useState({
+    date: '',
+    start: '',
+    end: '',
+    spaceId: '',
+  });
+  const [bookingEditError, setBookingEditError] = useState('');
   const [attachEquipmentId, setAttachEquipmentId] = useState('');
   const [approveMessage, setApproveMessage] = useState('');
-  const [memberStatusMessage, setMemberStatusMessage] = useState('');
   const [spaceMessage, setSpaceMessage] = useState('');
   const [equipmentMessage, setEquipmentMessage] = useState('');
   const [modalMessage, setModalMessage] = useState('');
+  const [memberModalMessage, setMemberModalMessage] = useState('');
   const [exportError, setExportError] = useState('');
   const [exportPending, setExportPending] = useState(false);
 
@@ -112,6 +162,18 @@ export default function AdminPage() {
     queryFn: listEquipment,
   });
 
+  const memberDetailQuery = useQuery({
+    queryKey: ['admin', 'members', selectedMemberId],
+    queryFn: () => getMember(selectedMemberId),
+    enabled: Boolean(selectedMemberId),
+  });
+
+  const memberBookingsQuery = useQuery({
+    queryKey: ['admin', 'members', selectedMemberId, 'bookings'],
+    queryFn: () => listMemberBookings(selectedMemberId),
+    enabled: Boolean(selectedMemberId),
+  });
+
   const activeSpaces = (spacesQuery.data ?? []).filter((space) => !space.isArchived);
   const archivedSpaces = (spacesQuery.data ?? []).filter((space) => space.isArchived);
   const equipmentList = equipmentQuery.data ?? [];
@@ -129,17 +191,32 @@ export default function AdminPage() {
   }, [selectedSpace]);
 
   useEffect(() => {
-    if (!selectedSpaceId) return undefined;
+    if (!memberDetailQuery.data) return;
+    setMemberForm({
+      firstName: memberDetailQuery.data.firstName ?? '',
+      lastName: memberDetailQuery.data.lastName ?? '',
+      phone: memberDetailQuery.data.phone ?? '',
+    });
+  }, [memberDetailQuery.data]);
+
+  useEffect(() => {
+    if (!selectedSpaceId && !selectedMemberId) return undefined;
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        setSelectedSpaceId(null);
-        setAttachEquipmentId('');
-        setModalMessage('');
+      if (event.key !== 'Escape') return;
+      if (selectedMemberId) {
+        setSelectedMemberId(null);
+        setMemberModalMessage('');
+        setEditingBookingId(null);
+        setBookingEditError('');
+        return;
       }
+      setSelectedSpaceId(null);
+      setAttachEquipmentId('');
+      setModalMessage('');
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedSpaceId]);
+  }, [selectedSpaceId, selectedMemberId]);
 
   const approveMutation = useMutation({
     mutationFn: approveMember,
@@ -153,7 +230,7 @@ export default function AdminPage() {
   const deactivateMutation = useMutation({
     mutationFn: deactivateMember,
     onSuccess: () => {
-      setMemberStatusMessage('Compte désactivé.');
+      setMemberModalMessage('Compte désactivé.');
       queryClient.invalidateQueries({ queryKey: ['admin', 'members'] });
     },
   });
@@ -161,15 +238,67 @@ export default function AdminPage() {
   const reactivateMutation = useMutation({
     mutationFn: reactivateMember,
     onSuccess: () => {
-      setMemberStatusMessage('Compte réactivé.');
+      setMemberModalMessage('Compte réactivé.');
       queryClient.invalidateQueries({ queryKey: ['admin', 'members'] });
+    },
+  });
+
+  const updateMemberMutation = useMutation({
+    mutationFn: ({ memberId, ...payload }) => updateMember(memberId, payload),
+    onSuccess: () => {
+      setMemberModalMessage('Informations enregistrées.');
+      queryClient.invalidateQueries({ queryKey: ['admin', 'members'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'pending-members'] });
+    },
+  });
+
+  const clearMemberPhotoMutation = useMutation({
+    mutationFn: clearMemberPhoto,
+    onSuccess: () => {
+      setMemberModalMessage('Photo supprimée.');
+      queryClient.invalidateQueries({ queryKey: ['admin', 'members'] });
+    },
+  });
+
+  const cancelMemberBookingMutation = useMutation({
+    mutationFn: cancelBooking,
+    onSuccess: () => {
+      setMemberModalMessage('Réservation annulée.');
+      setEditingBookingId(null);
+      queryClient.invalidateQueries({ queryKey: ['admin', 'members', selectedMemberId, 'bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['occupancy'] });
+    },
+  });
+
+  const rescheduleMemberBookingMutation = useMutation({
+    mutationFn: rescheduleBooking,
+    onSuccess: () => {
+      setMemberModalMessage('Réservation mise à jour.');
+      setEditingBookingId(null);
+      setBookingEditError('');
+      queryClient.invalidateQueries({ queryKey: ['admin', 'members', selectedMemberId, 'bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['occupancy'] });
     },
   });
 
   const memberStatusError =
     deactivateMutation.error ?? reactivateMutation.error ?? null;
-  const memberStatusPending =
-    deactivateMutation.isPending || reactivateMutation.isPending;
+  const selectedMember = memberDetailQuery.data;
+  const memberBookings = memberBookingsQuery.data ?? [];
+  const upcomingMemberBookings = memberBookings
+    .filter((booking) => isUpcomingBooking(booking))
+    .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
+  const pastMemberBookings = memberBookings
+    .filter((booking) => !isUpcomingBooking(booking))
+    .sort((a, b) => new Date(b.startsAt) - new Date(a.startsAt));
+  const memberActionError =
+    memberDetailQuery.error ||
+    memberBookingsQuery.error ||
+    updateMemberMutation.error ||
+    clearMemberPhotoMutation.error ||
+    deactivateMutation.error ||
+    reactivateMutation.error;
 
   const createSpaceMutation = useMutation({
     mutationFn: createSpace,
@@ -275,10 +404,34 @@ export default function AdminPage() {
   };
 
   const openSpaceModal = (spaceId) => {
+    setSelectedMemberId(null);
     setSelectedSpaceId(spaceId);
     setAttachEquipmentId('');
     setModalMessage('');
     updateSpaceMutation.reset();
+  };
+
+  const closeMemberModal = () => {
+    setSelectedMemberId(null);
+    setMemberModalMessage('');
+    setEditingBookingId(null);
+    setBookingEditError('');
+    updateMemberMutation.reset();
+    clearMemberPhotoMutation.reset();
+    cancelMemberBookingMutation.reset();
+    rescheduleMemberBookingMutation.reset();
+  };
+
+  const openMemberModal = (memberId) => {
+    setSelectedSpaceId(null);
+    setSelectedMemberId(memberId);
+    setMemberModalMessage('');
+    setEditingBookingId(null);
+    setBookingEditError('');
+    updateMemberMutation.reset();
+    clearMemberPhotoMutation.reset();
+    cancelMemberBookingMutation.reset();
+    rescheduleMemberBookingMutation.reset();
   };
 
   const handleSpaceChange = (event) => {
@@ -362,13 +515,7 @@ export default function AdminPage() {
     deleteEquipmentMutation.error;
 
   const renderMemberRow = (member) => {
-    const isSelf = member.id === currentMember?.id;
     const isInactive = member.accountStatus === 'INACTIVE';
-    const actionLabel = isInactive
-      ? `Activer ${memberDisplayName(member)}`
-      : isSelf
-        ? `${memberDisplayName(member)} — votre compte`
-        : `Désactiver ${memberDisplayName(member)}`;
     return (
       <li key={member.id}>
         <button
@@ -376,20 +523,8 @@ export default function AdminPage() {
           className={`${styles.compactRow} ${styles.memberRow} ${
             isInactive ? styles.rowArchived : ''
           }`}
-          aria-label={actionLabel}
-          disabled={memberStatusPending || (!isInactive && isSelf)}
-          onClick={() => {
-            setMemberStatusMessage('');
-            if (isInactive) {
-              reactivateMutation.mutate(member.id);
-              return;
-            }
-            const confirmed = window.confirm(
-              `Attention : suspendre ce compte annulera toutes ses réservations à venir.\n\nDésactiver ${memberDisplayName(member)} ?`,
-            );
-            if (!confirmed) return;
-            deactivateMutation.mutate(member.id);
-          }}
+          aria-label={`Voir ${memberDisplayName(member)}`}
+          onClick={() => openMemberModal(member.id)}
         >
           <span className={styles.rowMain}>
             <span className={styles.rowTitle}>{memberDisplayName(member)}</span>
@@ -401,6 +536,82 @@ export default function AdminPage() {
         </button>
       </li>
     );
+  };
+
+  const handleMemberFormChange = (event) => {
+    const { name, value } = event.target;
+    setMemberForm((current) => ({ ...current, [name]: value }));
+  };
+
+  const handleUpdateMember = (event) => {
+    event.preventDefault();
+    if (!selectedMemberId) return;
+    setMemberModalMessage('');
+    updateMemberMutation.mutate({
+      memberId: selectedMemberId,
+      firstName: memberForm.firstName.trim() || null,
+      lastName: memberForm.lastName.trim() || null,
+      phone: memberForm.phone.trim() || null,
+    });
+  };
+
+  const handleMemberStatusToggle = () => {
+    const member = memberDetailQuery.data;
+    if (!member) return;
+    setMemberModalMessage('');
+    if (member.accountStatus === 'INACTIVE') {
+      reactivateMutation.mutate(member.id);
+      return;
+    }
+    if (member.accountStatus !== 'ACTIVE' || member.id === currentMember?.id) return;
+    const confirmed = window.confirm(
+      `Attention : suspendre ce compte annulera toutes ses réservations à venir.\n\nDésactiver ${memberDisplayName(member)} ?`,
+    );
+    if (!confirmed) return;
+    deactivateMutation.mutate(member.id);
+  };
+
+  const openBookingEdit = (booking) => {
+    setEditingBookingId(booking.id);
+    setBookingEditForm(bookingToFormValues(booking));
+    setBookingEditError('');
+    setMemberModalMessage('');
+    cancelMemberBookingMutation.reset();
+    rescheduleMemberBookingMutation.reset();
+  };
+
+  const handleBookingEditChange = (event) => {
+    const { name, value } = event.target;
+    setBookingEditForm((current) => ({ ...current, [name]: value }));
+    setBookingEditError('');
+    if (rescheduleMemberBookingMutation.isError) rescheduleMemberBookingMutation.reset();
+  };
+
+  const handleRescheduleMemberBooking = (event, booking) => {
+    event.preventDefault();
+    const startsAt = toIsoDateTime(bookingEditForm.date, bookingEditForm.start);
+    const endsAt = toIsoDateTime(bookingEditForm.date, bookingEditForm.end);
+    if (!startsAt || !endsAt) {
+      setBookingEditError('Indiquez une date (jj/mm/aaaa) et des heures en 24 h (HH:mm).');
+      return;
+    }
+    setBookingEditError('');
+    rescheduleMemberBookingMutation.mutate({
+      bookingId: booking.id,
+      startsAt,
+      endsAt,
+      spaceId: bookingEditForm.spaceId || booking.spaceId,
+    });
+  };
+
+  const handleCancelMemberBooking = (booking) => {
+    const confirmed = window.confirm(
+      `Annuler la réservation ${booking.spaceName ?? ''} du ${formatParisSlot(booking.startsAt, booking.endsAt)} ?`,
+    );
+    if (!confirmed) return;
+    setMemberModalMessage('');
+    setEditingBookingId(null);
+    cancelMemberBookingMutation.mutate(booking.id);
   };
 
   const handleExportPdf = async () => {
@@ -718,10 +929,15 @@ export default function AdminPage() {
                   <ul className={styles.compactList}>
                     {pendingQuery.data.map((member) => (
                       <li key={member.id} className={styles.compactRow}>
-                        <div className={styles.rowMain}>
-                          <p className={styles.rowTitle}>{memberDisplayName(member)}</p>
-                          <p className={styles.rowMeta}>{member.email}</p>
-                        </div>
+                        <button
+                          type="button"
+                          className={styles.memberNameButton}
+                          aria-label={`Voir ${memberDisplayName(member)}`}
+                          onClick={() => openMemberModal(member.id)}
+                        >
+                          <span className={styles.rowTitle}>{memberDisplayName(member)}</span>
+                          <span className={styles.rowMeta}>{member.email}</span>
+                        </button>
                         <Button
                           type="button"
                           onClick={() => {
@@ -744,12 +960,6 @@ export default function AdminPage() {
                 {adminErrorMessage(membersQuery.error || memberStatusError)}
               </p>
             )}
-            {memberStatusMessage && (
-              <p role="status" className={styles.status}>
-                {memberStatusMessage}
-              </p>
-            )}
-
             <details className={styles.fold} open>
               <summary className={styles.foldSummary} id="managed-members-title">
                 liste ({membersQuery.isPending ? '…' : activeMembers.length})
@@ -782,6 +992,306 @@ export default function AdminPage() {
           </section>
         </aside>
       </div>
+
+      {selectedMemberId && (
+        <div className={styles.modalRoot}>
+          <button
+            type="button"
+            className={styles.modalBackdrop}
+            aria-label="Fermer"
+            onClick={closeMemberModal}
+          />
+          <div
+            className={`${styles.modal} ${styles.memberModal}`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={memberModalTitleId}
+          >
+            <header className={styles.modalHeader}>
+              <div>
+                <h2 id={memberModalTitleId} className={styles.modalTitle}>
+                  {selectedMember ? memberDisplayName(selectedMember) : 'Membre'}
+                </h2>
+                {selectedMember && (
+                  <p className={styles.rowMeta}>
+                    {selectedMember.email} · {accountStatusLabel(selectedMember.accountStatus)}
+                    {selectedMember.role === 'ADMIN' ? ' · admin' : ''}
+                  </p>
+                )}
+              </div>
+              <Button type="button" variant="secondary" onClick={closeMemberModal}>
+                Fermer
+              </Button>
+            </header>
+
+            {memberDetailQuery.isPending && <p className={styles.muted}>Chargement…</p>}
+            {memberActionError && (
+              <p role="alert" className={styles.alert}>
+                {adminErrorMessage(memberActionError)}
+              </p>
+            )}
+            {memberModalMessage && (
+              <p role="status" className={styles.status}>
+                {memberModalMessage}
+              </p>
+            )}
+
+            {selectedMember && (
+              <>
+                <form
+                  className={styles.modalBlock}
+                  onSubmit={handleUpdateMember}
+                  aria-label="Modifier le membre"
+                >
+                  <h3 className={styles.listTitle}>Informations</h3>
+                  <TextField
+                    label="Prénom"
+                    name="firstName"
+                    value={memberForm.firstName}
+                    onChange={handleMemberFormChange}
+                  />
+                  <TextField
+                    label="Nom"
+                    name="lastName"
+                    value={memberForm.lastName}
+                    onChange={handleMemberFormChange}
+                  />
+                  <TextField
+                    label="Téléphone"
+                    name="phone"
+                    value={memberForm.phone}
+                    onChange={handleMemberFormChange}
+                  />
+                  <div className={styles.formActions}>
+                    <Button type="submit" disabled={updateMemberMutation.isPending}>
+                      {updateMemberMutation.isPending ? 'Enregistrement…' : 'Enregistrer'}
+                    </Button>
+                  </div>
+                </form>
+
+                <div className={styles.modalBlock}>
+                  <h3 className={styles.listTitle}>Photo</h3>
+                  {selectedMember.photoUrl ? (
+                    <>
+                      <img
+                        className={styles.memberPhoto}
+                        src={selectedMember.photoUrl}
+                        alt={`Photo de ${memberDisplayName(selectedMember)}`}
+                      />
+                      <div className={styles.photoActions}>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={clearMemberPhotoMutation.isPending}
+                          onClick={() => {
+                            setMemberModalMessage('');
+                            clearMemberPhotoMutation.mutate(selectedMember.id);
+                          }}
+                        >
+                          {clearMemberPhotoMutation.isPending
+                            ? 'Suppression…'
+                            : 'Supprimer la photo'}
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <p className={styles.muted}>Aucune photo pour le moment.</p>
+                  )}
+                </div>
+
+                {(selectedMember.accountStatus === 'ACTIVE' ||
+                  selectedMember.accountStatus === 'INACTIVE') && (
+                  <div className={styles.modalBlock}>
+                    <h3 className={styles.listTitle}>Compte</h3>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={
+                        deactivateMutation.isPending ||
+                        reactivateMutation.isPending ||
+                        (selectedMember.accountStatus === 'ACTIVE' &&
+                          selectedMember.id === currentMember?.id)
+                      }
+                      onClick={handleMemberStatusToggle}
+                    >
+                      {selectedMember.accountStatus === 'INACTIVE'
+                        ? 'Réactiver le compte'
+                        : selectedMember.id === currentMember?.id
+                          ? 'Votre compte'
+                          : 'Désactiver le compte'}
+                    </Button>
+                  </div>
+                )}
+
+                <div className={styles.modalBlock}>
+                  <h3 className={styles.listTitle}>Réservations à venir</h3>
+                  {memberBookingsQuery.isPending && <p className={styles.muted}>Chargement…</p>}
+                  {(cancelMemberBookingMutation.isError ||
+                    rescheduleMemberBookingMutation.isError) && (
+                    <p role="alert" className={styles.alert}>
+                      {bookErrorMessage(
+                        cancelMemberBookingMutation.error || rescheduleMemberBookingMutation.error,
+                      )}
+                    </p>
+                  )}
+                  {memberBookingsQuery.isSuccess && upcomingMemberBookings.length === 0 && (
+                    <p className={styles.muted}>Aucune réservation à venir.</p>
+                  )}
+                  {upcomingMemberBookings.length > 0 && (
+                    <ul className={styles.bookingList}>
+                      {upcomingMemberBookings.map((booking) => {
+                        const locked = isModificationLocked(booking);
+                        const isEditing = editingBookingId === booking.id;
+                        const spaceOptions = (spacesQuery.data ?? []).filter(
+                          (space) => !space.isArchived || space.id === booking.spaceId,
+                        );
+                        return (
+                          <li key={booking.id} className={styles.bookingRow}>
+                            <p className={styles.rowTitle}>
+                              {booking.spaceName ?? 'Espace'}
+                              {booking.title ? ` · ${booking.title}` : ''}
+                            </p>
+                            <p className={styles.rowMeta}>
+                              {formatParisSlot(booking.startsAt, booking.endsAt)} ·{' '}
+                              {bookingStatusLabel(booking)}
+                            </p>
+                            {locked && (
+                              <p className={styles.muted}>Modification fermée (&lt; 1 h)</p>
+                            )}
+                            {isEditing && (
+                              <form
+                                className={styles.bookingEditForm}
+                                aria-label={`Modifier la réservation ${booking.spaceName ?? ''}`.trim()}
+                                onSubmit={(event) => handleRescheduleMemberBooking(event, booking)}
+                              >
+                                <label className={styles.bookingField}>
+                                  Espace
+                                  <select
+                                    name="spaceId"
+                                    value={bookingEditForm.spaceId}
+                                    onChange={handleBookingEditChange}
+                                  >
+                                    {spaceOptions.map((space) => (
+                                      <option key={space.id} value={space.id}>
+                                        {space.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <PickerTextField
+                                  kind="date"
+                                  label="Date"
+                                  name="date"
+                                  value={bookingEditForm.date}
+                                  onChange={handleBookingEditChange}
+                                  required
+                                />
+                                <PickerTextField
+                                  kind="time"
+                                  label="Début"
+                                  name="start"
+                                  value={bookingEditForm.start}
+                                  onChange={handleBookingEditChange}
+                                  required
+                                />
+                                <PickerTextField
+                                  kind="time"
+                                  label="Fin"
+                                  name="end"
+                                  value={bookingEditForm.end}
+                                  onChange={handleBookingEditChange}
+                                  required
+                                />
+                                {bookingEditError && (
+                                  <p role="alert" className={styles.alert}>
+                                    {bookingEditError}
+                                  </p>
+                                )}
+                                <div className={styles.rowActions}>
+                                  <Button
+                                    type="submit"
+                                    disabled={rescheduleMemberBookingMutation.isPending}
+                                  >
+                                    {rescheduleMemberBookingMutation.isPending
+                                      ? 'Enregistrement…'
+                                      : 'Enregistrer'}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    onClick={() => {
+                                      setEditingBookingId(null);
+                                      setBookingEditError('');
+                                    }}
+                                  >
+                                    Fermer
+                                  </Button>
+                                </div>
+                              </form>
+                            )}
+                            {!locked && !isEditing && (
+                              <div className={styles.rowActions}>
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  disabled={
+                                    cancelMemberBookingMutation.isPending ||
+                                    rescheduleMemberBookingMutation.isPending
+                                  }
+                                  onClick={() => openBookingEdit(booking)}
+                                >
+                                  Modifier
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  disabled={
+                                    cancelMemberBookingMutation.isPending ||
+                                    rescheduleMemberBookingMutation.isPending
+                                  }
+                                  onClick={() => handleCancelMemberBooking(booking)}
+                                >
+                                  {cancelMemberBookingMutation.isPending &&
+                                  cancelMemberBookingMutation.variables === booking.id
+                                    ? 'Annulation…'
+                                    : 'Annuler'}
+                                </Button>
+                              </div>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+
+                <div className={styles.modalBlock}>
+                  <h3 className={styles.listTitle}>Réservations passées</h3>
+                  {memberBookingsQuery.isSuccess && pastMemberBookings.length === 0 && (
+                    <p className={styles.muted}>Aucune réservation passée.</p>
+                  )}
+                  {pastMemberBookings.length > 0 && (
+                    <ul className={styles.bookingList}>
+                      {pastMemberBookings.map((booking) => (
+                        <li key={booking.id} className={styles.bookingRow}>
+                          <p className={styles.rowTitle}>
+                            {booking.spaceName ?? 'Espace'}
+                            {booking.title ? ` · ${booking.title}` : ''}
+                          </p>
+                          <p className={styles.rowMeta}>
+                            {formatParisSlot(booking.startsAt, booking.endsAt)} ·{' '}
+                            {bookingStatusLabel(booking)}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {selectedSpace && (
         <div className={styles.modalRoot}>

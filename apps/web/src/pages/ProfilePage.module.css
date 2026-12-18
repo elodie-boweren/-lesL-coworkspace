@@ -22,6 +22,72 @@
   color: var(--color-text-muted);
 }
 
+.photoBlock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.photo,
+.photoPlaceholder {
+  width: 96px;
+  height: 96px;
+  border: var(--border-width) solid var(--color-border);
+  object-fit: cover;
+  background: var(--color-muted-bg);
+}
+
+.photoPlaceholder {
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 1.5rem;
+}
+
+.photoActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.fileButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fileButton input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.fileButton:has(input:disabled) {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.photoHint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
 .form {
   display: flex;
   flex-direction: column;

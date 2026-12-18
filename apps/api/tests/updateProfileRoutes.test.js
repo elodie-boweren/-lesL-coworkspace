@@ -67,6 +67,7 @@ describe('PATCH /auth/me', () => {
       firstName: 'Camille',
       lastName: 'Martin',
       phone: '06 12 34 56 78',
+      photoUrl: null,
     });
 
     const stored = await memberRepository.findById(MEMBER_ID);

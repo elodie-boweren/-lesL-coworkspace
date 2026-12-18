@@ -25,7 +25,11 @@ export default function UserMenu() {
   return (
     <details className={styles.menu}>
       <summary className={styles.avatar} aria-label={`Compte de ${fullName}`}>
-        {initialsOf(member)}
+        {member.photoUrl ? (
+          <img className={styles.avatarPhoto} src={member.photoUrl} alt="" />
+        ) : (
+          initialsOf(member)
+        )}
       </summary>
       <div className={styles.panel}>
         <p className={styles.name}>{fullName}</p>

@@ -187,16 +187,12 @@ async function authRoutes(app) {
       role: { type: 'string', enum: ['MEMBER', 'ADMIN'] },
       accountStatus: {
         type: 'string',
-        enum: [
-          'PENDING_EMAIL_VERIFICATION',
-          'PENDING_APPROVAL',
-          'ACTIVE',
-          'INACTIVE',
-        ],
+        enum: ['PENDING_EMAIL_VERIFICATION', 'PENDING_APPROVAL', 'ACTIVE', 'INACTIVE'],
       },
       firstName: { type: ['string', 'null'] },
       lastName: { type: ['string', 'null'] },
       phone: { type: ['string', 'null'] },
+      photoUrl: { type: ['string', 'null'] },
     },
   };
 
@@ -244,6 +240,32 @@ async function authRoutes(app) {
       return app.identity.updateProfile({
         memberId: request.user.sub,
         ...body,
+      });
+    },
+  );
+
+  app.post(
+    '/auth/me/photo',
+    {
+      onRequest: [app.authenticate],
+      schema: {
+        tags: ['Auth'],
+        summary: 'Upload or replace the current member profile photo',
+        security: [{ bearerAuth: [] }],
+        consumes: ['multipart/form-data'],
+        response: {
+          200: meProfileResponse,
+        },
+      },
+    },
+    async (request) => {
+      const { InvalidProfilePhotoError } = require('../domain/errors');
+      const file = await request.file({ limits: { fileSize: 5 * 1024 * 1024 } });
+      if (!file) throw new InvalidProfilePhotoError();
+      return app.identity.setMemberPhoto({
+        memberId: request.user.sub,
+        mimeType: file.mimetype,
+        stream: file.file,
       });
     },
   );

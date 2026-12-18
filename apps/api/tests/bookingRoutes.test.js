@@ -207,6 +207,17 @@ describe('booking HTTP routes', () => {
       expect(res.json().startsAt).toBe(new Date(at('12:00')).toISOString());
     });
 
+    it('lets an admin reschedule another member’s booking', async () => {
+      const res = await app.inject({
+        method: 'PATCH',
+        url: `/bookings/${BOOKING_ID}`,
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: { startsAt: at('12:00'), endsAt: at('13:00') },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().startsAt).toBe(new Date(at('12:00')).toISOString());
+    });
+
     it('returns 409 when the new slot conflicts', async () => {
       await bookingRepository.save(
         Booking.book({

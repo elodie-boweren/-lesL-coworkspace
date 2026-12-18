@@ -57,3 +57,10 @@ export function updateProfileErrorMessage(error) {
   if (error.status >= 500) return SERVER_ERROR;
   return serverMessage(error) ?? 'Impossible d’enregistrer le profil. Réessayez.';
 }
+
+/** Turns a failed profile photo upload into a message for the member. */
+export function updateProfilePhotoErrorMessage(error) {
+  if (!(error instanceof ApiError)) return NETWORK_ERROR;
+  if (error.status >= 500) return SERVER_ERROR;
+  return serverMessage(error) ?? 'Impossible d’enregistrer la photo. Réessayez.';
+}

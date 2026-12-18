@@ -13,6 +13,10 @@ import {
  *   GET  /admin/dashboard          → { todayBookingsCount, weeklyOccupancyRate, week? }
  *   GET  /admin/bookings/export    → PDF attachment
  *   GET  /admin/members?status=PENDING_APPROVAL|ACTIVE|INACTIVE
+ *   GET  /admin/members/:id
+ *   PATCH /admin/members/:id  { firstName?, lastName?, phone? }
+ *   DELETE /admin/members/:id/photo
+ *   GET  /admin/members/:id/bookings
  *   POST /admin/members/:id/approve
  *   POST /admin/members/:id/deactivate | /reactivate
  *   GET  /spaces?includeArchived=true
@@ -41,6 +45,22 @@ export function listPendingMembers() {
 
 export function listMembers() {
   return apiGet('/admin/members');
+}
+
+export function getMember(memberId) {
+  return apiGet(`/admin/members/${memberId}`);
+}
+
+export function updateMember(memberId, { firstName, lastName, phone }) {
+  return apiPatch(`/admin/members/${memberId}`, { firstName, lastName, phone });
+}
+
+export function clearMemberPhoto(memberId) {
+  return apiDelete(`/admin/members/${memberId}/photo`);
+}
+
+export function listMemberBookings(memberId) {
+  return apiGet(`/admin/members/${memberId}/bookings`);
 }
 
 export function approveMember(memberId) {

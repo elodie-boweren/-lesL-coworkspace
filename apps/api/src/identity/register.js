@@ -12,14 +12,20 @@ const { createRequestPasswordReset } = require('./application/requestPasswordRes
 const { createResetPassword } = require('./application/resetPassword');
 const { createLogIn } = require('./application/logIn');
 const { createGetCurrentMember } = require('./application/getCurrentMember');
+const { createGetMember } = require('./application/getMember');
 const { createUpdateProfile } = require('./application/updateProfile');
+const { createUpdateMemberProfile } = require('./application/updateMemberProfile');
+const { createClearMemberPhoto } = require('./application/clearMemberPhoto');
 const { createApproveRegistration } = require('./application/approveRegistration');
 const { createDeactivateMember } = require('./application/deactivateMember');
 const { createReactivateMember } = require('./application/reactivateMember');
 const { createListMembers } = require('./application/listMembers');
+const { createSetMemberPhoto } = require('./application/setMemberPhoto');
+const { createLocalMemberPhotoStorage } = require('./infrastructure/localMemberPhotoStorage');
 
 function registerIdentity(app, { eventBus, ...overrides } = {}) {
   const memberRepository = overrides.memberRepository ?? createPrismaMemberRepository(prisma);
+  const memberPhotoStorage = overrides.memberPhotoStorage ?? createLocalMemberPhotoStorage();
   const authTokenRepository =
     overrides.authTokenRepository ?? createPrismaAuthTokenRepository(prisma);
   const passwordHasher = overrides.passwordHasher ?? createArgon2PasswordHasher();
@@ -75,7 +81,12 @@ function registerIdentity(app, { eventBus, ...overrides } = {}) {
     resetPassword: createResetPassword(deps),
     logIn: createLogIn(deps),
     getCurrentMember: createGetCurrentMember(deps),
+    getMember: createGetMember(deps),
     updateProfile: createUpdateProfile(deps),
+    updateMemberProfile: createUpdateMemberProfile(deps),
+    setMemberPhoto: createSetMemberPhoto({ memberRepository, memberPhotoStorage }),
+    clearMemberPhoto: createClearMemberPhoto({ memberRepository, memberPhotoStorage }),
+    memberPhotoStorage,
     approveRegistration: createApproveRegistration({
       memberRepository,
       eventBus,

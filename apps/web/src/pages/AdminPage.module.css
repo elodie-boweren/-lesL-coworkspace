@@ -182,6 +182,25 @@
   cursor: not-allowed;
 }
 
+.memberNameButton {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.memberNameButton:hover .rowTitle {
+  text-decoration: underline;
+}
+
 .rowMain {
   display: flex;
   flex-direction: column;
@@ -324,6 +343,62 @@
   padding: var(--space-4);
   border: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
+}
+
+.memberModal {
+  width: min(640px, 100%);
+}
+
+.memberPhoto {
+  display: block;
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-muted-bg);
+}
+
+.bookingList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bookingRow {
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border-subtle);
+}
+
+.bookingRow .rowTitle,
+.bookingRow .rowMeta {
+  margin: 0;
+}
+
+.bookingEditForm {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.bookingField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.bookingField select {
+  height: 44px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-input-border);
+  background: var(--color-surface);
+  font: inherit;
+  font-weight: 400;
 }
 
 .modalHeader {

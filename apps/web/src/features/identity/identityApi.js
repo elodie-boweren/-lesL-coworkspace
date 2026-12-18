@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from '../../lib/apiClient.js';
+import { apiGet, apiPatch, apiPost, apiUpload } from '../../lib/apiClient.js';
 
 /*
  * Calls to the Identity & Access context of the API (apps/api/src/identity/http/authRoutes.js).
@@ -8,9 +8,10 @@ import { apiGet, apiPatch, apiPost } from '../../lib/apiClient.js';
  *     401 → wrong credentials (INVALID_CREDENTIALS)
  *     403 → account not active yet (ACCOUNT_NOT_ACTIVE, message explains why)
  *   GET  /auth/me            (Bearer token)
- *     200 → { memberId, email, role, accountStatus, firstName?, lastName?, phone? }
+ *     200 → { memberId, email, role, accountStatus, firstName?, lastName?, phone?, photoUrl? }
  *   PATCH /auth/me           { firstName?, lastName?, phone? }
  *     200 → updated profile (same shape as GET /auth/me)
+ *   POST /auth/me/photo      multipart photo (JPEG, PNG, WebP)
  *   POST /auth/register      { firstName, lastName, email, password }
  *     201 → account created (status PENDING_EMAIL_VERIFICATION)
  *     409 → email already used (EMAIL_ALREADY_USED)
@@ -70,5 +71,13 @@ export const resetPassword = ({ token, password }) =>
  */
 export async function updateProfile({ firstName, lastName, phone }) {
   const profile = await apiPatch('/auth/me', { firstName, lastName, phone });
+  return toSessionMember(profile);
+}
+
+/** Uploads or replaces the authenticated member profile photo. */
+export async function uploadProfilePhoto(file) {
+  const body = new FormData();
+  body.append('photo', file);
+  const profile = await apiUpload('/auth/me/photo', body);
   return toSessionMember(profile);
 }

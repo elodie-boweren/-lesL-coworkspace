@@ -1,3 +1,4 @@
+const { z } = require('zod');
 const {
   createBookingBody,
   createRecurringBookingBody,
@@ -5,6 +6,10 @@ const {
   rescheduleBookingBody,
   weeklyAvailabilityQuery,
 } = require('./schema');
+
+const memberIdParams = z.object({
+  id: z.uuid({ error: 'Identifiant de membre invalide.' }),
+});
 
 function toBookingResponse(booking) {
   return {
@@ -70,6 +75,29 @@ async function bookingRoutes(app) {
     },
     async (request) => {
       const bookings = await app.booking.listMyBookings({ memberId: request.user.sub });
+      return bookings.map(toListedBookingResponse);
+    },
+  );
+
+  app.get(
+    '/admin/members/:id/bookings',
+    {
+      onRequest: [app.authenticate, app.requireAdmin],
+      schema: {
+        tags: ['Admin'],
+        summary: 'List one member’s bookings (admin)',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: { id: { type: 'string', format: 'uuid' } },
+        },
+      },
+    },
+    async (request) => {
+      const { id } = memberIdParams.parse(request.params);
+      await app.identity.getMember({ memberId: id });
+      const bookings = await app.booking.listMyBookings({ memberId: id });
       return bookings.map(toListedBookingResponse);
     },
   );

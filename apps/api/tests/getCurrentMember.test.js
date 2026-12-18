@@ -61,6 +61,7 @@ describe('GET /auth/me', () => {
       firstName: 'Camille',
       lastName: 'Durand',
       phone: '06 00 00 00 00',
+      photoUrl: null,
     });
   });
 

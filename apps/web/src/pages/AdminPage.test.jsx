@@ -52,11 +52,90 @@ function mockAdminFetches({
     if (path.includes('/admin/members') && path.includes('PENDING_APPROVAL')) {
       return Promise.resolve(jsonResponse(pending));
     }
+    if (path.includes('/bookings') && path.includes('/admin/members/')) {
+      return Promise.resolve(
+        jsonResponse([
+          {
+            id: 'b-upcoming',
+            memberId: 'm-active',
+            spaceId: 'space-1',
+            spaceName: 'Salle Ada',
+            startsAt: '2099-01-15T09:00:00.000Z',
+            endsAt: '2099-01-15T10:00:00.000Z',
+            status: 'CONFIRMED',
+            title: null,
+          },
+          {
+            id: 'b-past',
+            memberId: 'm-active',
+            spaceId: 'space-1',
+            spaceName: 'Poste 01',
+            startsAt: '2020-01-15T09:00:00.000Z',
+            endsAt: '2020-01-15T10:00:00.000Z',
+            status: 'CONFIRMED',
+            title: null,
+          },
+        ]),
+      );
+    }
+    if (/\/admin\/members\/[^/?]+\/photo/.test(path) && options?.method === 'DELETE') {
+      onMemberAction?.('clear-photo', path);
+      return Promise.resolve(
+        jsonResponse({
+          id: 'm-active',
+          email: 'active@example.com',
+          firstName: 'Ada',
+          lastName: 'Lovelace',
+          phone: null,
+          role: 'MEMBER',
+          accountStatus: 'ACTIVE',
+          photoUrl: null,
+        }),
+      );
+    }
+    if (/\/admin\/members\/[^/?]+$/.test(path) && options?.method === 'PATCH') {
+      const body = JSON.parse(options.body);
+      onMemberAction?.('update', path);
+      return Promise.resolve(
+        jsonResponse({
+          id: 'm-active',
+          email: 'active@example.com',
+          role: 'MEMBER',
+          accountStatus: 'ACTIVE',
+          photoUrl: '/uploads/members/ada.jpg',
+          ...body,
+        }),
+      );
+    }
+    if (/\/admin\/members\/[^/?]+$/.test(path)) {
+      const id = path.split('/').pop();
+      const member = [...pending, ...members].find((item) => item.id === id) ?? members[0];
+      return Promise.resolve(
+        jsonResponse({
+          phone: '0102030405',
+          photoUrl: member.id === 'm-active' ? '/uploads/members/ada.jpg' : null,
+          ...member,
+        }),
+      );
+    }
     if (path.includes('/admin/members')) {
       return Promise.resolve(jsonResponse(members));
     }
+    if (path.includes('/bookings/') && (options?.method === 'PATCH' || options?.method === 'DELETE')) {
+      onMemberAction?.(options.method === 'DELETE' ? 'cancel-booking' : 'reschedule-booking', path);
+      return Promise.resolve(
+        jsonResponse({
+          id: 'b-upcoming',
+          status: options.method === 'DELETE' ? 'CANCELLED' : 'CONFIRMED',
+        }),
+      );
+    }
     if (path.includes('/spaces')) {
-      return Promise.resolve(jsonResponse([]));
+      return Promise.resolve(
+        jsonResponse([
+          { id: 'space-1', name: 'Salle Ada', spaceType: 'MEETING_ROOM', capacity: 4, isArchived: false, equipment: [] },
+        ]),
+      );
     }
     if (path.includes('/equipment')) {
       return Promise.resolve(jsonResponse([]));
@@ -130,9 +209,11 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
     expect(adaRow).toBeTruthy();
     expect(within(adaRow).getByText(/actif/i)).toBeInTheDocument();
 
-    await user.click(within(adaRow).getByRole('button', { name: /désactiver Ada Lovelace/i }));
+    await user.click(within(adaRow).getByRole('button', { name: /voir Ada Lovelace/i }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /désactiver le compte/i }));
     expect(confirmSpy).toHaveBeenCalledWith(expect.stringMatching(/annulera toutes ses réservations/i));
-    expect(await screen.findByText(/compte désactivé/i)).toBeInTheDocument();
+    expect(await within(dialog).findByRole('status')).toHaveTextContent(/compte désactivé/i);
 
     const deactivateCall = fetchMock.mock.calls.find(
       ([url, options]) => String(url).includes('/deactivate') && options?.method === 'POST',
@@ -179,13 +260,96 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
     expect(await screen.findByText(/Ada Lovelace/i)).toBeInTheDocument();
     const membersSection = screen.getByRole('region', { name: /^membres$/i });
     const adaRow = within(membersSection).getByText(/Ada Lovelace/i).closest('li');
-    await user.click(within(adaRow).getByRole('button', { name: /désactiver Ada Lovelace/i }));
+    await user.click(within(adaRow).getByRole('button', { name: /voir Ada Lovelace/i }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /désactiver le compte/i }));
 
     expect(
       fetchMock.mock.calls.some(
         ([url, options]) => String(url).includes('/deactivate') && options?.method === 'POST',
       ),
     ).toBe(false);
+    confirmSpy.mockRestore();
+  });
+
+  it('opens a member file with info, photo and bookings', async () => {
+    const fetchMock = mockAdminFetches();
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderWithRouter('/admin', { member: ADMIN });
+
+    expect(await screen.findByText(/Ada Lovelace/i)).toBeInTheDocument();
+    const membersSection = screen.getByRole('region', { name: /^membres$/i });
+    await user.click(within(membersSection).getByRole('button', { name: /voir Ada Lovelace/i }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByDisplayValue('Ada')).toBeInTheDocument();
+    expect(within(dialog).getByDisplayValue('Lovelace')).toBeInTheDocument();
+    expect(within(dialog).getByAltText(/photo de Ada Lovelace/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/réservations à venir/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Salle Ada/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/réservations passées/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Poste 01/)).toBeInTheDocument();
+
+    await user.clear(within(dialog).getByLabelText(/^prénom$/i));
+    await user.type(within(dialog).getByLabelText(/^prénom$/i), 'Augusta');
+    await user.click(within(dialog).getByRole('button', { name: /^enregistrer$/i }));
+    expect(await within(dialog).findByRole('status')).toHaveTextContent(/informations enregistrées/i);
+
+    const patchCall = fetchMock.mock.calls.find(
+      ([url, options]) => String(url).includes('/admin/members/m-active') && options?.method === 'PATCH',
+    );
+    expect(JSON.parse(patchCall[1].body)).toEqual(
+      expect.objectContaining({ firstName: 'Augusta', lastName: 'Lovelace' }),
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: /supprimer la photo/i }));
+    const deleteCall = fetchMock.mock.calls.find(
+      ([url, options]) =>
+        String(url).includes('/admin/members/m-active/photo') && options?.method === 'DELETE',
+    );
+    expect(deleteCall).toBeTruthy();
+  });
+
+  it('lets the admin reschedule or cancel a member booking', async () => {
+    const fetchMock = mockAdminFetches();
+    vi.stubGlobal('fetch', fetchMock);
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const user = userEvent.setup();
+    renderWithRouter('/admin', { member: ADMIN });
+
+    expect(await screen.findByText(/Ada Lovelace/i)).toBeInTheDocument();
+    const membersSection = screen.getByRole('region', { name: /^membres$/i });
+    await user.click(within(membersSection).getByRole('button', { name: /voir Ada Lovelace/i }));
+
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('button', { name: /^modifier$/i }));
+
+    const editForm = within(dialog).getByRole('form', { name: /modifier la réservation salle ada/i });
+    await user.clear(within(editForm).getByLabelText(/^début$/i));
+    await user.type(within(editForm).getByLabelText(/^début$/i), '11:00');
+    await user.clear(within(editForm).getByLabelText(/^fin$/i));
+    await user.type(within(editForm).getByLabelText(/^fin$/i), '12:00');
+    await user.click(within(editForm).getByRole('button', { name: /^enregistrer$/i }));
+
+    const patchCall = fetchMock.mock.calls.find(
+      ([url, options]) => String(url).includes('/bookings/b-upcoming') && options?.method === 'PATCH',
+    );
+    expect(patchCall).toBeTruthy();
+    expect(JSON.parse(patchCall[1].body)).toEqual(
+      expect.objectContaining({
+        spaceId: 'space-1',
+      }),
+    );
+    expect(await within(dialog).findByRole('status')).toHaveTextContent(/réservation mise à jour/i);
+
+    await user.click(within(dialog).getByRole('button', { name: /^annuler$/i }));
+    expect(confirmSpy).toHaveBeenCalled();
+    const deleteCall = fetchMock.mock.calls.find(
+      ([url, options]) =>
+        String(url).includes('/bookings/b-upcoming') && options?.method === 'DELETE',
+    );
+    expect(deleteCall).toBeTruthy();
     confirmSpy.mockRestore();
   });
 

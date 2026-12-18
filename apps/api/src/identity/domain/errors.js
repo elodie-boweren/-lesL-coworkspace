@@ -45,6 +45,11 @@ class MemberNotFoundError extends DomainError {
     super('MEMBER_NOT_FOUND', 'Membre introuvable.');
   }
 }
+class InvalidProfilePhotoError extends DomainError {
+  constructor() {
+    super('INVALID_PROFILE_PHOTO', 'La photo doit être un JPEG, PNG ou WebP de 5 Mo maximum.');
+  }
+}
 
 module.exports = {
   InvalidEmailError,
@@ -55,4 +60,5 @@ module.exports = {
   EmailAlreadyVerifiedError,
   InvalidAccountStatusError,
   MemberNotFoundError,
+  InvalidProfilePhotoError,
 };
