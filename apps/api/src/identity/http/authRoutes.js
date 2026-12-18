@@ -1,4 +1,10 @@
-const { registerBody, logInBody, verifyEmailBody } = require('./schema');
+const {
+  registerBody,
+  logInBody,
+  verifyEmailBody,
+  requestPasswordResetBody,
+  resetPasswordBody,
+} = require('./schema');
 
 async function authRoutes(app) {
   app.post(
@@ -67,6 +73,72 @@ async function authRoutes(app) {
       return reply.send({
         message:
           'Adresse e-mail confirmée. Votre compte est en attente de validation par un administrateur.',
+      });
+    },
+  );
+
+  app.post(
+    '/auth/request-password-reset',
+    {
+      schema: {
+        tags: ['Auth'],
+        summary: 'Request a password-reset email (always succeeds to avoid enumeration)',
+        body: {
+          type: 'object',
+          required: ['email'],
+          properties: {
+            email: { type: 'string' },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              message: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = requestPasswordResetBody.parse(request.body ?? {});
+      await app.identity.requestPasswordReset(body);
+      return reply.send({
+        message:
+          'Si un compte existe pour cette adresse, un e-mail de réinitialisation a été envoyé.',
+      });
+    },
+  );
+
+  app.post(
+    '/auth/reset-password',
+    {
+      schema: {
+        tags: ['Auth'],
+        summary: 'Set a new password with a single-use reset token',
+        body: {
+          type: 'object',
+          required: ['token', 'password'],
+          properties: {
+            token: { type: 'string', minLength: 1 },
+            password: { type: 'string', minLength: 8, maxLength: 128 },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              message: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = resetPasswordBody.parse(request.body ?? {});
+      await app.identity.resetPassword(body);
+      return reply.send({
+        message: 'Mot de passe mis à jour. Vous pouvez vous connecter.',
       });
     },
   );

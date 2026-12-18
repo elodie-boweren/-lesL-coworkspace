@@ -19,4 +19,22 @@ const verifyEmailBody = z.object({
   token: z.string().min(1, { error: 'Jeton manquant.' }),
 });
 
-module.exports = { registerBody, logInBody, verifyEmailBody };
+const requestPasswordResetBody = z.object({
+  email: z.string().min(1, { error: 'E-mail requis.' }),
+});
+
+const resetPasswordBody = z.object({
+  token: z.string().min(1, { error: 'Jeton manquant.' }),
+  password: z
+    .string()
+    .min(8, { error: 'Le mot de passe doit contenir au moins 8 caractères.' })
+    .max(128, { error: 'Le mot de passe est trop long.' }),
+});
+
+module.exports = {
+  registerBody,
+  logInBody,
+  verifyEmailBody,
+  requestPasswordResetBody,
+  resetPasswordBody,
+};

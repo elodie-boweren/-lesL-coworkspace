@@ -36,3 +36,17 @@ export function verifyEmailErrorMessage(error) {
   if (error.status >= 500) return SERVER_ERROR;
   return serverMessage(error) ?? 'Ce lien est invalide ou a expiré.';
 }
+
+/** Turns a failed password-reset request into a message for the visitor. */
+export function requestPasswordResetErrorMessage(error) {
+  if (!(error instanceof ApiError)) return NETWORK_ERROR;
+  if (error.status >= 500) return SERVER_ERROR;
+  return serverMessage(error) ?? 'Impossible d’envoyer le lien. Réessayez.';
+}
+
+/** Turns a failed password reset into a message for the visitor. */
+export function resetPasswordErrorMessage(error) {
+  if (!(error instanceof ApiError)) return NETWORK_ERROR;
+  if (error.status >= 500) return SERVER_ERROR;
+  return serverMessage(error) ?? 'Ce lien est invalide ou a expiré.';
+}

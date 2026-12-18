@@ -38,7 +38,12 @@ function createPrismaMemberRepository(prisma) {
     async update(m) {
       await prisma.member.update({
         where: { id: m.id },
-        data: { accountStatus: m.accountStatus, firstName: m.firstName, lastName: m.lastName },
+        data: {
+          accountStatus: m.accountStatus,
+          firstName: m.firstName,
+          lastName: m.lastName,
+          passwordHash: m.passwordHash,
+        },
       });
     },
     async findByAccountStatus(accountStatus) {

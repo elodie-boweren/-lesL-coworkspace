@@ -20,7 +20,10 @@ async function registerOpenApi(app) {
       },
       tags: [
         { name: 'Health', description: 'Liveness' },
-        { name: 'Auth', description: 'Register, verify email, login' },
+        {
+          name: 'Auth',
+          description: 'Register, verify email, login, password reset',
+        },
         { name: 'Catalog', description: 'Spaces and equipment (authenticated)' },
         { name: 'Booking', description: 'Book, cancel and reschedule spaces' },
         { name: 'Admin', description: 'Admin-only member and operations endpoints' },

@@ -67,6 +67,10 @@ export default function LoginPage() {
           error={errors.password}
         />
 
+        <Link to="/mot-de-passe-oublie" className={styles.forgotLink}>
+          Mot de passe oublié ?
+        </Link>
+
         <div className={styles.actions}>
           <Button type="submit" disabled={mutation.isPending}>
             {mutation.isPending ? 'Connexion…' : 'Se connecter'}

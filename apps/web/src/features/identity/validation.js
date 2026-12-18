@@ -31,3 +31,21 @@ export function validateRegistration({
   }
   return errors;
 }
+
+export function validateForgotPassword({ email }) {
+  const errors = {};
+  if (!email.trim()) errors.email = "L'email est obligatoire.";
+  else if (!EMAIL_PATTERN.test(email.trim())) errors.email = "Format d'email invalide.";
+  return errors;
+}
+
+export function validateResetPassword({ password, passwordConfirmation }) {
+  const errors = {};
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    errors.password = `Au moins ${PASSWORD_MIN_LENGTH} caractères.`;
+  }
+  if (passwordConfirmation !== password) {
+    errors.passwordConfirmation = 'Les mots de passe ne correspondent pas.';
+  }
+  return errors;
+}

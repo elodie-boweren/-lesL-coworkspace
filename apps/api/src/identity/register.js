@@ -8,6 +8,8 @@ const { createArgon2PasswordHasher } = require('./infrastructure/argon2PasswordH
 const { createCryptoTokenGenerator } = require('./infrastructure/cryptoTokenGenerator');
 const { createRegisterMember } = require('./application/registerMember');
 const { createVerifyEmail } = require('./application/verifyEmail');
+const { createRequestPasswordReset } = require('./application/requestPasswordReset');
+const { createResetPassword } = require('./application/resetPassword');
 const { createLogIn } = require('./application/logIn');
 const { createGetCurrentMember } = require('./application/getCurrentMember');
 const { createApproveRegistration } = require('./application/approveRegistration');
@@ -53,13 +55,21 @@ function registerIdentity(app, { eventBus, ...overrides } = {}) {
     eventBus,
     logger: app.log,
   };
+  const webAppUrl = process.env.WEB_APP_URL || 'http://localhost:5173';
+
   app.decorate('identity', {
     registerMember: createRegisterMember({
       ...deps,
-      webAppUrl: process.env.WEB_APP_URL || 'http://localhost:5173',
+      webAppUrl,
       verificationTtlMs: Number(process.env.EMAIL_VERIFICATION_TTL_HOURS || 24) * 3600_000,
     }),
     verifyEmail: createVerifyEmail(deps),
+    requestPasswordReset: createRequestPasswordReset({
+      ...deps,
+      webAppUrl,
+      passwordResetTtlMs: Number(process.env.PASSWORD_RESET_TTL_HOURS || 1) * 3600_000,
+    }),
+    resetPassword: createResetPassword(deps),
     logIn: createLogIn(deps),
     getCurrentMember: createGetCurrentMember(deps),
     approveRegistration: createApproveRegistration({

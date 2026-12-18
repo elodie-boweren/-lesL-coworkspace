@@ -17,6 +17,8 @@ describe('OpenAPI / Swagger UI', () => {
     expect(spec.info.title).toMatch(/CoWork/i);
     expect(spec.paths['/health']).toBeTruthy();
     expect(spec.paths['/auth/login']).toBeTruthy();
+    expect(spec.paths['/auth/request-password-reset']).toBeTruthy();
+    expect(spec.paths['/auth/reset-password']).toBeTruthy();
     expect(spec.paths['/spaces']).toBeTruthy();
     expect(spec.components.securitySchemes.bearerAuth).toBeTruthy();
   });

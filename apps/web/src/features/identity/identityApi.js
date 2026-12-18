@@ -16,6 +16,11 @@ import { apiGet, apiPost } from '../../lib/apiClient.js';
  *     200 → { message }
  *     400 → invalid or expired link (INVALID_TOKEN)
  *     409 → email already confirmed (EMAIL_ALREADY_VERIFIED)
+ *   POST /auth/request-password-reset  { email }
+ *     200 → { message } (always, anti-enumeration)
+ *   POST /auth/reset-password  { token, password }
+ *     200 → { message }
+ *     400 → invalid or expired token (INVALID_TOKEN)
  */
 
 function toSessionMember(profile) {
@@ -48,3 +53,9 @@ export const registerMember = ({ firstName, lastName, email, password }) =>
   apiPost('/auth/register', { firstName, lastName, email, password });
 
 export const verifyEmail = (token) => apiPost('/auth/verify-email', { token });
+
+export const requestPasswordReset = ({ email }) =>
+  apiPost('/auth/request-password-reset', { email });
+
+export const resetPassword = ({ token, password }) =>
+  apiPost('/auth/reset-password', { token, password });

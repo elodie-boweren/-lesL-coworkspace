@@ -8,11 +8,16 @@ const {
   createOnMemberEmailVerified,
   adminEmailsFromEnv,
 } = require('./application/onMemberEmailVerified');
+const { createOnPasswordResetRequested } = require('./application/onPasswordResetRequested');
 const { createOnBookingConfirmed } = require('./application/onBookingConfirmed');
 const { createOnBookingCancelled } = require('./application/onBookingCancelled');
 const { createOnBookingRescheduled } = require('./application/onBookingRescheduled');
 const { createEventBus } = require('../shared/eventBus');
-const { MEMBER_REGISTERED, MEMBER_EMAIL_VERIFIED } = require('../identity/domain/events');
+const {
+  MEMBER_REGISTERED,
+  MEMBER_EMAIL_VERIFIED,
+  PASSWORD_RESET_REQUESTED,
+} = require('../identity/domain/events');
 const {
   BOOKING_CONFIRMED,
   BOOKING_CANCELLED,
@@ -41,6 +46,10 @@ function registerNotification(app, opts = {}) {
   eventBus.subscribe(
     MEMBER_EMAIL_VERIFIED,
     createOnMemberEmailVerified({ emailSender, getAdminEmails }),
+  );
+  eventBus.subscribe(
+    PASSWORD_RESET_REQUESTED,
+    createOnPasswordResetRequested({ emailSender }),
   );
 
   eventBus.subscribe(BOOKING_CONFIRMED, createOnBookingConfirmed({ emailSender }));
