@@ -29,7 +29,28 @@ function toRow(booking) {
   };
 }
 
+/** Prisma @db.Time expects a Date; wall-clock HH:MM is enough. */
+function timeOfDayToDate(hhmm) {
+  const [hour, minute] = String(hhmm).split(':').map(Number);
+  return new Date(Date.UTC(1970, 0, 1, hour, minute, 0));
+}
+
+function isoDateToDate(isoDate) {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
 function createPrismaBookingRepository(prisma) {
+  async function findActiveForAvailability({ memberId, spaceId }) {
+    const rows = await prisma.booking.findMany({
+      where: {
+        status: BookingStatus.CONFIRMED,
+        OR: [{ spaceId }, { memberId }],
+      },
+    });
+    return rows.map(toDomain);
+  }
+
   return {
     async findById(id) {
       const row = await prisma.booking.findUnique({ where: { id } });
@@ -54,19 +75,62 @@ function createPrismaBookingRepository(prisma) {
       return booking;
     },
 
-    async findActiveForAvailability({ memberId, spaceId }) {
-      const rows = await prisma.booking.findMany({
-        where: {
-          status: BookingStatus.CONFIRMED,
-          OR: [{ spaceId }, { memberId }],
+    async saveRecurring(recurring) {
+      await prisma.recurringBooking.create({
+        data: {
+          id: recurring.id,
+          memberId: recurring.memberId,
+          spaceId: recurring.spaceId,
+          frequency: recurring.recurrenceRule.frequency,
+          weekday: recurring.recurrenceRule.weekday,
+          slotStart: timeOfDayToDate(recurring.recurrenceRule.slotStart),
+          slotEnd: timeOfDayToDate(recurring.recurrenceRule.slotEnd),
+          startDate: isoDateToDate(recurring.startDate),
+          endDate: isoDateToDate(recurring.endDate),
+          visibility: recurring.visibility,
+          title: recurring.title,
         },
       });
-      return rows.map(toDomain);
+      return recurring;
     },
+
+    findActiveForAvailability,
+
+    /** Alias used by BookRecurringSlot. */
+    findActiveForMemberOrSpace: findActiveForAvailability,
 
     async findByMemberId(memberId) {
       const rows = await prisma.booking.findMany({
         where: { memberId },
+        orderBy: { startsAt: 'asc' },
+      });
+      return rows.map(toDomain);
+    },
+
+    /**
+     * Confirmed bookings that overlap [from, to) (half-open), for floor-plan occupancy.
+     * Includes bookings already in progress at `from` and those starting before `to`.
+     */
+    async findConfirmedOverlappingRange({ from, to, spaceId }) {
+      const rows = await prisma.booking.findMany({
+        where: {
+          status: BookingStatus.CONFIRMED,
+          ...(spaceId ? { spaceId } : {}),
+          startsAt: { lt: to },
+          endsAt: { gt: from },
+        },
+        orderBy: { startsAt: 'asc' },
+      });
+      return rows.map(toDomain);
+    },
+
+    /** Confirmed bookings whose start is in [from, to) — used by the 24h reminder job. */
+    async findConfirmedStartingBetween(from, to) {
+      const rows = await prisma.booking.findMany({
+        where: {
+          status: BookingStatus.CONFIRMED,
+          startsAt: { gte: from, lt: to },
+        },
         orderBy: { startsAt: 'asc' },
       });
       return rows.map(toDomain);

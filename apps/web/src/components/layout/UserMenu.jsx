@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../features/identity/authContext.js';
 import styles from './UserMenu.module.css';
 
@@ -25,11 +25,18 @@ export default function UserMenu() {
   return (
     <details className={styles.menu}>
       <summary className={styles.avatar} aria-label={`Compte de ${fullName}`}>
-        {initialsOf(member)}
+        {member.photoUrl ? (
+          <img className={styles.avatarPhoto} src={member.photoUrl} alt="" />
+        ) : (
+          initialsOf(member)
+        )}
       </summary>
       <div className={styles.panel}>
         <p className={styles.name}>{fullName}</p>
         <p className={styles.email}>{member.email}</p>
+        <Link to="/profil" className={styles.profileLink}>
+          Mon profil
+        </Link>
         <button type="button" className={styles.signOut} onClick={handleSignOut}>
           Se déconnecter
         </button>

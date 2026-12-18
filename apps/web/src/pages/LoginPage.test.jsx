@@ -26,7 +26,15 @@ describe('LoginPage', () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse({ accessToken: 'jwt-123', tokenType: 'Bearer' }))
-      .mockResolvedValueOnce(jsonResponse({ memberId: MEMBER.id, role: 'MEMBER' }));
+      .mockResolvedValueOnce(
+        jsonResponse({
+          memberId: MEMBER.id,
+          email: 'camille@example.com',
+          role: 'MEMBER',
+          firstName: 'Camille',
+          lastName: 'Durand',
+        }),
+      );
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
     const { router } = renderWithRouter('/mes-reservations');
@@ -48,7 +56,13 @@ describe('LoginPage', () => {
 
     const session = JSON.parse(window.localStorage.getItem('cowork.session'));
     expect(session.token).toBe('jwt-123');
-    expect(session.member).toEqual({ id: MEMBER.id, email: 'camille@example.com', role: 'MEMBER' });
+    expect(session.member).toEqual({
+      id: MEMBER.id,
+      email: 'camille@example.com',
+      role: 'MEMBER',
+      firstName: 'Camille',
+      lastName: 'Durand',
+    });
   });
 
   it('gives access to the administration to an admin', async () => {
@@ -57,7 +71,15 @@ describe('LoginPage', () => {
       vi
         .fn()
         .mockResolvedValueOnce(jsonResponse({ accessToken: 'jwt-admin', tokenType: 'Bearer' }))
-        .mockResolvedValueOnce(jsonResponse({ memberId: 'a-1', role: 'ADMIN' })),
+        .mockResolvedValueOnce(
+          jsonResponse({
+            memberId: 'a-1',
+            email: 'admin@example.com',
+            role: 'ADMIN',
+            firstName: 'Admin',
+            lastName: 'User',
+          }),
+        ),
     );
     const user = userEvent.setup();
     const { router } = renderWithRouter('/admin');

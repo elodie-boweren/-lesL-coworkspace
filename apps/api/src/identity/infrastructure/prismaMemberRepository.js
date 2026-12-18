@@ -9,6 +9,8 @@ function toDomain(row) {
     accountStatus: row.accountStatus,
     firstName: row.firstName,
     lastName: row.lastName,
+    phone: row.phone,
+    photoUrl: row.photoUrl,
   });
 }
 
@@ -32,13 +34,22 @@ function createPrismaMemberRepository(prisma) {
           accountStatus: m.accountStatus,
           firstName: m.firstName,
           lastName: m.lastName,
+          phone: m.phone,
+          photoUrl: m.photoUrl,
         },
       });
     },
     async update(m) {
       await prisma.member.update({
         where: { id: m.id },
-        data: { accountStatus: m.accountStatus, firstName: m.firstName, lastName: m.lastName },
+        data: {
+          accountStatus: m.accountStatus,
+          firstName: m.firstName,
+          lastName: m.lastName,
+          phone: m.phone,
+          photoUrl: m.photoUrl,
+          passwordHash: m.passwordHash,
+        },
       });
     },
     async findByAccountStatus(accountStatus) {

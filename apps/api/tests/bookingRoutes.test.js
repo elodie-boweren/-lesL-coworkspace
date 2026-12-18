@@ -114,6 +114,31 @@ describe('booking HTTP routes', () => {
     });
   });
 
+  describe('GET /occupancy', () => {
+    it('returns SOON for a confirmed booking starting within 2 hours', async () => {
+      // NOW is 08:00; booking at 10:00 is exactly at the 2h boundary (inclusive).
+      await bookingRepository.save(
+        Booking.book({
+          id: 'occ-soon',
+          memberId: MEMBER_ID,
+          spaceId: SPACE_ID,
+          timeSlot: TimeSlot.create({ start: at('10:00'), end: at('11:00') }),
+          now: NOW,
+        }),
+      );
+
+      const res = await app.inject({
+        method: 'GET',
+        url: '/occupancy',
+        headers: { authorization: `Bearer ${memberToken}` },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual(
+        expect.arrayContaining([expect.objectContaining({ spaceId: SPACE_ID, status: 'SOON' })]),
+      );
+    });
+  });
+
   describe('DELETE /bookings/:id', () => {
     beforeEach(async () => {
       await bookingRepository.save(
@@ -176,6 +201,17 @@ describe('booking HTTP routes', () => {
         method: 'PATCH',
         url: `/bookings/${BOOKING_ID}`,
         headers: { authorization: `Bearer ${memberToken}` },
+        payload: { startsAt: at('12:00'), endsAt: at('13:00') },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().startsAt).toBe(new Date(at('12:00')).toISOString());
+    });
+
+    it('lets an admin reschedule another member’s booking', async () => {
+      const res = await app.inject({
+        method: 'PATCH',
+        url: `/bookings/${BOOKING_ID}`,
+        headers: { authorization: `Bearer ${adminToken}` },
         payload: { startsAt: at('12:00'), endsAt: at('13:00') },
       });
       expect(res.statusCode).toBe(200);

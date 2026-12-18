@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../../features/identity/authContext.js';
+import GlobalSearch from '../../features/search/GlobalSearch.jsx';
 import Logo from '../ui/Logo.jsx';
 import UserMenu from './UserMenu.jsx';
 import styles from './AppLayout.module.css';
@@ -35,17 +36,7 @@ export default function AppLayout() {
           ))}
         </nav>
 
-        <form className={styles.search} role="search" onSubmit={(event) => event.preventDefault()}>
-          <label htmlFor="global-search" className="sr-only">
-            Rechercher un espace
-          </label>
-          <input
-            id="global-search"
-            type="search"
-            className={styles.searchInput}
-            placeholder="rechercher un espace…"
-          />
-        </form>
+        <GlobalSearch />
 
         <UserMenu />
       </header>

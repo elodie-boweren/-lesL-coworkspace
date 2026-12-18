@@ -97,6 +97,7 @@ model Member {
   recurringBookings RecurringBooking[]
   notificationLogs  NotificationLog[]
   authTokens        AuthToken[]
+  bookingInvites    BookingInvitee[]
 
   @@index([accountStatus], map: "members_status_idx")
   @@map("members")
@@ -127,6 +128,7 @@ model Space {
   spaceType    SpaceType @map("space_type")
   capacity     Int
   isArchived   Boolean   @default(false) @map("is_archived")
+  photoUrl     String?   @map("photo_url")
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -200,10 +202,25 @@ model Booking {
   space              Space              @relation(fields: [spaceId], references: [id])
   recurringBooking   RecurringBooking?  @relation(fields: [recurringBookingId], references: [id])
   notificationLogs   NotificationLog[]
+  invitees           BookingInvitee[]
 
   @@index([memberId, startsAt], map: "bookings_member_starts_idx")
   @@index([spaceId, startsAt], map: "bookings_space_starts_idx")
   @@map("bookings")
+}
+
+/// Email-only meeting invitees for a room booking (BK-05: no attendee bookings).
+model BookingInvitee {
+  bookingId String   @map("booking_id") @db.Uuid
+  memberId  String   @map("member_id") @db.Uuid
+  invitedAt DateTime @default(now()) @map("invited_at") @db.Timestamptz(3)
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  member  Member  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([bookingId, memberId])
+  @@index([memberId], map: "booking_invitees_member_idx")
+  @@map("booking_invitees")
 }
 
 // ─── Notifications (optional log) ───────────────────────────────────────────

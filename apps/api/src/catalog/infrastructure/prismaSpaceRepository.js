@@ -10,6 +10,7 @@ function toDomain(row) {
     spaceType: row.spaceType,
     capacity: row.capacity,
     isArchived: row.isArchived,
+    photoUrl: row.photoUrl,
     equipment: row.spaceEquipment.map(
       ({ equipment }) => new Equipment({ id: equipment.id, label: equipment.label }),
     ),
@@ -30,6 +31,41 @@ function createPrismaSpaceRepository(prisma) {
     async findById(id) {
       const row = await prisma.space.findUnique({ where: { id }, include: withEquipment });
       return row ? toDomain(row) : null;
+    },
+    async findByName(name) {
+      const row = await prisma.space.findUnique({ where: { name }, include: withEquipment });
+      return row ? toDomain(row) : null;
+    },
+    async create(space) {
+      await prisma.space.create({
+        data: {
+          id: space.id,
+          name: space.name,
+          spaceType: space.spaceType,
+          capacity: space.capacity.value,
+          isArchived: space.isArchived,
+          photoUrl: space.photoUrl,
+        },
+      });
+    },
+    async update(space) {
+      await prisma.space.update({
+        where: { id: space.id },
+        data: {
+          name: space.name,
+          capacity: space.capacity.value,
+          isArchived: space.isArchived,
+          photoUrl: space.photoUrl,
+        },
+      });
+    },
+    async attachEquipment(spaceId, equipmentId) {
+      await prisma.spaceEquipment.create({ data: { spaceId, equipmentId } });
+    },
+    async detachEquipment(spaceId, equipmentId) {
+      await prisma.spaceEquipment.delete({
+        where: { spaceId_equipmentId: { spaceId, equipmentId } },
+      });
     },
   };
 }

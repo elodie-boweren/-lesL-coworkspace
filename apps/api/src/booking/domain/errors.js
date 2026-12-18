@@ -19,6 +19,14 @@ class OutsideOpeningHoursError extends DomainError {
     super('OUTSIDE_OPENING_HOURS', 'Les réservations sont possibles uniquement entre 9 h et 19 h.');
   }
 }
+class InvalidWeekStartError extends DomainError {
+  constructor() {
+    super(
+      'INVALID_WEEK_START',
+      'Indiquez le lundi de la semaine au format aaaa-mm-jj (Europe/Paris).',
+    );
+  }
+}
 class TimeSlotInPastError extends DomainError {
   constructor() {
     super('BOOKING_IN_PAST', 'Impossible de réserver un créneau dans le passé.');
@@ -77,11 +85,43 @@ class BookingNotFoundError extends DomainError {
     super('BOOKING_NOT_FOUND', 'Réservation introuvable.');
   }
 }
+class InvalidRecurrenceRuleError extends DomainError {
+  constructor(message = 'La règle de récurrence est invalide.') {
+    super('INVALID_RECURRENCE_RULE', message);
+  }
+}
+class RecurrenceHorizonExceededError extends DomainError {
+  constructor() {
+    super(
+      'RECURRENCE_HORIZON_EXCEEDED',
+      `Une série récurrente ne peut pas dépasser ${BookingRules.MAX_RECURRENCE_MONTHS} mois.`,
+    );
+  }
+}
+class InvitationsOnlyForMeetingRoomsError extends DomainError {
+  constructor() {
+    super(
+      'INVITATIONS_ONLY_FOR_MEETING_ROOMS',
+      'Les invitations par e-mail sont réservées aux salles de réunion.',
+    );
+  }
+}
+class InvalidInviteeError extends DomainError {
+  constructor(message = 'Un des collègues sélectionnés est introuvable ou inactif.') {
+    super('INVALID_INVITEE', message);
+  }
+}
+class BookingAlreadyEndedError extends DomainError {
+  constructor() {
+    super('BOOKING_ALREADY_ENDED', 'Cette réservation est déjà terminée.');
+  }
+}
 
 module.exports = {
   InvalidTimeSlotError,
   InvalidBookingDurationError,
   OutsideOpeningHoursError,
+  InvalidWeekStartError,
   TimeSlotInPastError,
   InvalidEventVisibilityError,
   SlotAlreadyBookedError,
@@ -93,4 +133,9 @@ module.exports = {
   SpaceNotBookableError,
   SpaceNotFoundError,
   BookingNotFoundError,
+  InvalidRecurrenceRuleError,
+  RecurrenceHorizonExceededError,
+  InvitationsOnlyForMeetingRoomsError,
+  InvalidInviteeError,
+  BookingAlreadyEndedError,
 };

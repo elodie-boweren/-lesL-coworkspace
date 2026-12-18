@@ -4,12 +4,16 @@ const {
   createOnMemberEmailVerified,
   adminEmailsFromEnv,
 } = require('../src/notification/application/onMemberEmailVerified');
+const {
+  createOnPasswordResetRequested,
+} = require('../src/notification/application/onPasswordResetRequested');
 const { createEventBus } = require('../src/shared/eventBus');
 const {
   MEMBER_REGISTERED,
   MEMBER_EMAIL_VERIFIED,
   memberRegistered,
   memberEmailVerified,
+  passwordResetRequested,
 } = require('../src/identity/domain/events');
 const { buildApp } = require('../src/app');
 
@@ -46,6 +50,35 @@ describe('onMemberRegistered', () => {
 
   it('requires verificationUrl', async () => {
     expect(() => memberRegistered({ memberId: 'm1', email: 'x@y.com' })).toThrow(/verificationUrl/);
+  });
+});
+
+describe('onPasswordResetRequested', () => {
+  it('sends password reset link to the member', async () => {
+    const memory = createMemoryEmailSender();
+    const handler = createOnPasswordResetRequested({ emailSender: memory });
+
+    await handler(
+      passwordResetRequested({
+        memberId: 'm1',
+        email: 'camille@cowork.local',
+        firstName: 'Camille',
+        lastName: 'Durand',
+        resetUrl: 'https://cowork.local/reinitialiser-mot-de-passe?token=abc',
+      }),
+    );
+
+    expect(memory.sent).toHaveLength(1);
+    expect(memory.sent[0].to).toBe('camille@cowork.local');
+    expect(memory.sent[0].subject).toMatch(/mot de passe/i);
+    expect(memory.sent[0].text).toContain(
+      'https://cowork.local/reinitialiser-mot-de-passe?token=abc',
+    );
+    expect(memory.sent[0].text).toContain('Camille Durand');
+  });
+
+  it('requires resetUrl', async () => {
+    expect(() => passwordResetRequested({ memberId: 'm1', email: 'x@y.com' })).toThrow(/resetUrl/);
   });
 });
 

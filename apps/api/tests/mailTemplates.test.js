@@ -4,6 +4,9 @@ const {
   bookingCancellationEmail,
   bookingModificationAcceptedEmail,
   bookingModificationRejectedEmail,
+  meetingInvitationEmail,
+  meetingInvitationCancelledEmail,
+  meetingInvitationRescheduledEmail,
   newMemberPendingEmail,
   registrationApprovedEmail,
   passwordResetEmail,
@@ -28,6 +31,9 @@ describe('mailTemplates', () => {
     expect(mail.subject).toMatch(/Confirmation/i);
     expect(mail.text).toContain('Desk 12');
     expect(mail.text).toContain('Ada');
+    // 09:00Z → 10:00 Europe/Paris in winter — no raw ISO for members.
+    expect(mail.text).toMatch(/de 10:00 à 12:00/);
+    expect(mail.text).not.toMatch(/T09:00:00/);
   });
 
   it('builds 24h reminder', () => {
@@ -82,6 +88,46 @@ describe('mailTemplates', () => {
     expect(mail.subject).toMatch(/refusée/i);
     expect(mail.text).toMatch(/conflit/i);
     expect(mail.text).toMatch(/inchangée/i);
+  });
+
+  it('builds a meeting invitation without creating an attendee booking', () => {
+    const mail = meetingInvitationEmail({
+      to: 'grace@cowork.local',
+      memberName: 'Grace Hopper',
+      organizerName: 'Ada Lovelace',
+      spaceName: 'Salle Gamma',
+      ...slot,
+    });
+
+    expect(mail.subject).toMatch(/Invitation/);
+    expect(mail.text).toContain('Ada Lovelace vous invite');
+    expect(mail.text).toContain('Salle Gamma');
+    expect(mail.text).toMatch(/ne crée pas de réservation/i);
+  });
+
+  it('builds meeting invitation cancel and reschedule emails', () => {
+    const cancelled = meetingInvitationCancelledEmail({
+      to: 'grace@cowork.local',
+      memberName: 'Grace',
+      organizerName: 'Ada Lovelace',
+      spaceName: 'Salle Gamma',
+      ...slot,
+    });
+    expect(cancelled.subject).toMatch(/annulée/i);
+    expect(cancelled.text).toMatch(/annulée/);
+
+    const moved = meetingInvitationRescheduledEmail({
+      to: 'grace@cowork.local',
+      memberName: 'Grace',
+      organizerName: 'Ada Lovelace',
+      spaceName: 'Salle Gamma',
+      previousStartsAt: slot.startsAt,
+      previousEndsAt: slot.endsAt,
+      startsAt: new Date('2026-12-01T14:00:00.000Z'),
+      endsAt: new Date('2026-12-01T16:00:00.000Z'),
+    });
+    expect(moved.subject).toMatch(/déplacée/i);
+    expect(moved.text).toContain('Nouveau créneau');
   });
 
   it('builds admin notification for new pending member', () => {

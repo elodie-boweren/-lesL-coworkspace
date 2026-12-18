@@ -8,12 +8,24 @@ const { createArgon2PasswordHasher } = require('./infrastructure/argon2PasswordH
 const { createCryptoTokenGenerator } = require('./infrastructure/cryptoTokenGenerator');
 const { createRegisterMember } = require('./application/registerMember');
 const { createVerifyEmail } = require('./application/verifyEmail');
+const { createRequestPasswordReset } = require('./application/requestPasswordReset');
+const { createResetPassword } = require('./application/resetPassword');
 const { createLogIn } = require('./application/logIn');
+const { createGetCurrentMember } = require('./application/getCurrentMember');
+const { createGetMember } = require('./application/getMember');
+const { createUpdateProfile } = require('./application/updateProfile');
+const { createUpdateMemberProfile } = require('./application/updateMemberProfile');
+const { createClearMemberPhoto } = require('./application/clearMemberPhoto');
 const { createApproveRegistration } = require('./application/approveRegistration');
+const { createDeactivateMember } = require('./application/deactivateMember');
+const { createReactivateMember } = require('./application/reactivateMember');
 const { createListMembers } = require('./application/listMembers');
+const { createSetMemberPhoto } = require('./application/setMemberPhoto');
+const { createLocalMemberPhotoStorage } = require('./infrastructure/localMemberPhotoStorage');
 
 function registerIdentity(app, { eventBus, ...overrides } = {}) {
   const memberRepository = overrides.memberRepository ?? createPrismaMemberRepository(prisma);
+  const memberPhotoStorage = overrides.memberPhotoStorage ?? createLocalMemberPhotoStorage();
   const authTokenRepository =
     overrides.authTokenRepository ?? createPrismaAuthTokenRepository(prisma);
   const passwordHasher = overrides.passwordHasher ?? createArgon2PasswordHasher();
@@ -52,18 +64,35 @@ function registerIdentity(app, { eventBus, ...overrides } = {}) {
     eventBus,
     logger: app.log,
   };
+  const webAppUrl = process.env.WEB_APP_URL || 'http://localhost:5173';
+
   app.decorate('identity', {
     registerMember: createRegisterMember({
       ...deps,
-      webAppUrl: process.env.WEB_APP_URL || 'http://localhost:5173',
+      webAppUrl,
       verificationTtlMs: Number(process.env.EMAIL_VERIFICATION_TTL_HOURS || 24) * 3600_000,
     }),
     verifyEmail: createVerifyEmail(deps),
+    requestPasswordReset: createRequestPasswordReset({
+      ...deps,
+      webAppUrl,
+      passwordResetTtlMs: Number(process.env.PASSWORD_RESET_TTL_HOURS || 1) * 3600_000,
+    }),
+    resetPassword: createResetPassword(deps),
     logIn: createLogIn(deps),
+    getCurrentMember: createGetCurrentMember(deps),
+    getMember: createGetMember(deps),
+    updateProfile: createUpdateProfile(deps),
+    updateMemberProfile: createUpdateMemberProfile(deps),
+    setMemberPhoto: createSetMemberPhoto({ memberRepository, memberPhotoStorage }),
+    clearMemberPhoto: createClearMemberPhoto({ memberRepository, memberPhotoStorage }),
+    memberPhotoStorage,
     approveRegistration: createApproveRegistration({
       memberRepository,
       eventBus,
     }),
+    deactivateMember: createDeactivateMember({ memberRepository }),
+    reactivateMember: createReactivateMember({ memberRepository }),
     listMembers: createListMembers({ memberRepository }),
   });
 }

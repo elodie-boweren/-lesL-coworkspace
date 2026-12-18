@@ -1,0 +1,53 @@
+.picker {
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.legend {
+  margin: 0;
+  padding: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: lowercase;
+}
+
+.hint,
+.empty {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.list {
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  list-style: none;
+  max-height: 11rem;
+  overflow: auto;
+  border: var(--border-width) solid var(--color-input-border);
+  background: var(--color-surface);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.28rem 0;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.row input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--color-text);
+}
+
+.row:has(input:disabled) {
+  cursor: default;
+  color: var(--color-text-muted);
+}

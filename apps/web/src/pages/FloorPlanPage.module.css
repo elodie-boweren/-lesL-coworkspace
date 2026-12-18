@@ -1,6 +1,6 @@
 .page {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) 280px;
+  grid-template-columns: 220px minmax(0, 1fr) minmax(280px, 320px);
   gap: var(--space-3);
   align-items: start;
   min-height: calc(100dvh - var(--header-height) - 2 * var(--space-5));
@@ -79,6 +79,12 @@
   gap: 8px;
   font-size: 0.875rem;
   cursor: pointer;
+}
+
+.filterEmpty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
 }
 
 .capacityInput {
@@ -255,6 +261,13 @@
   font-weight: 600;
 }
 
+.roomSlot {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  line-height: 1.2;
+}
+
 .detail {
   display: flex;
   flex-direction: column;
@@ -286,24 +299,67 @@
 .detailStatus {
   margin: 0;
   font-size: 0.875rem;
-  color: #2f6b3c;
   font-weight: 600;
+}
+
+.detailStatusFree {
+  color: #2f6b3c;
+}
+
+.detailStatusSoon {
+  color: #9a5b12;
+}
+
+.detailStatusBusy {
+  color: #8a2a2c;
+}
+
+.detailMeta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.photo,
+.photoPlaceholder {
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  border: 1.5px solid var(--color-border-subtle);
+  background: var(--color-muted-bg);
+}
+
+.photo {
+  max-height: 180px;
+  object-fit: cover;
 }
 
 .photoPlaceholder {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 120px;
-  border: 1.5px dashed var(--color-border-subtle);
+  border-style: dashed;
   color: var(--color-text-muted);
   font-size: 0.8125rem;
-  background: var(--color-muted-bg);
 }
 
 .detailLine {
   margin: 0;
   font-size: 0.875rem;
+}
+
+.equipmentBlock,
+.freeSlotsBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.blockLabel {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: lowercase;
 }
 
 .tagList {
@@ -316,10 +372,36 @@
 }
 
 .tag {
-  padding: 4px 8px;
+  padding: 4px 10px;
   border: var(--border-width) solid var(--color-border-subtle);
   border-radius: var(--radius-pill);
   font-size: 0.75rem;
+  background: var(--color-muted-bg);
+}
+
+.freeSlotList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.freeSlot {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.freeSlot:hover {
+  border-color: var(--color-border);
   background: var(--color-muted-bg);
 }
 
@@ -343,6 +425,12 @@
   border: var(--border-width) solid var(--status-free-border);
   background: var(--status-free-bg);
   font-size: 0.875rem;
+}
+
+.inlineLink {
+  color: inherit;
+  font-weight: 600;
+  text-underline-offset: 0.15em;
 }
 
 .muted {

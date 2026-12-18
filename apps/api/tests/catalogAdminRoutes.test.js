@@ -38,6 +38,9 @@ function createMemoryEquipmentRepo(initial = []) {
     markAttached(id) {
       attached.add(id);
     },
+    markDetached(id) {
+      attached.delete(id);
+    },
   };
 }
 
@@ -56,7 +59,7 @@ describe('catalog admin routes (acceptance SC-A05 … SC-A14)', () => {
     const equipmentRepository = createMemoryEquipmentRepo([
       new Equipment({ id: EQUIPMENT_ID, label: 'Vidéoprojecteur' }),
     ]);
-    const spaceRepository = createInMemorySpaceRepository([room]);
+    const spaceRepository = createInMemorySpaceRepository([room], equipmentRepository);
 
     app = buildApp({
       catalog: { spaceRepository, equipmentRepository },

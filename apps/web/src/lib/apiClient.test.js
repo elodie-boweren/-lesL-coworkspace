@@ -1,4 +1,11 @@
-import { ApiError, apiGet, apiPost, setAuthToken } from './apiClient.js';
+import {
+  ApiError,
+  apiDownload,
+  apiGet,
+  apiPost,
+  setAuthToken,
+  setUnauthorizedHandler,
+} from './apiClient.js';
 
 const jsonResponse = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -63,5 +70,64 @@ describe('apiClient', () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(409);
     expect(error.body).toEqual({ message: 'conflict' });
+  });
+
+  it('notifies the unauthorized handler on 401 when a JWT was sent', async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    setAuthToken('expired-jwt');
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse({ code: 'UNAUTHORIZED', message: 'Authentification requise.' }, 401),
+        ),
+    );
+
+    await expect(apiGet('/spaces')).rejects.toBeInstanceOf(ApiError);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+
+    setUnauthorizedHandler(null);
+    setAuthToken(null);
+  });
+
+  it('does not notify unauthorized when no JWT was sent', async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    setAuthToken(null);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse({ code: 'INVALID_CREDENTIALS' }, 401)),
+    );
+
+    await expect(apiPost('/auth/login', { email: 'a@b.c', password: 'x' })).rejects.toBeInstanceOf(
+      ApiError,
+    );
+    expect(onUnauthorized).not.toHaveBeenCalled();
+
+    setUnauthorizedHandler(null);
+  });
+
+  it('downloads a binary file and reads the attachment filename', async () => {
+    setAuthToken('jwt-123');
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('%PDF-1.4', {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': 'attachment; filename="reservations-2026-12-18.pdf"',
+        },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const file = await apiDownload('/admin/bookings/export', {
+      fallbackFilename: 'reservations.pdf',
+    });
+
+    expect(file.filename).toBe('reservations-2026-12-18.pdf');
+    expect(await file.blob.text()).toBe('%PDF-1.4');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer jwt-123');
   });
 });

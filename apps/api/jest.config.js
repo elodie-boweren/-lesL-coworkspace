@@ -1,16 +1,6 @@
 /** Red TDD handoff specs (missing application/HTTP until colleagues implement). */
 const acceptanceRedSpecs = [
-  'bookRecurringSlot\\.test\\.js',
-  'bookingRecurringRoutes\\.test\\.js',
-  'catalogAdminRoutes\\.test\\.js',
-  'createEquipment\\.test\\.js',
-  'createSpace\\.test\\.js',
-  'deactivateMember\\.test\\.js',
-  'getDashboard\\.test\\.js',
-  'memberStatusRoutes\\.test\\.js',
   'onRegistrationApproved\\.test\\.js',
-  'reportingRoutes\\.test\\.js',
-  'sendBookingReminders\\.test\\.js',
 ];
 
 module.exports = {

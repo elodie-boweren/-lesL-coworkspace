@@ -89,6 +89,15 @@ class Booking {
   }
 
   /**
+   * System/admin cancellation (e.g. account deactivation).
+   * Skips BK-06/BK-07 — only requires the booking to still be confirmed.
+   */
+  forceCancel() {
+    if (!this.isActive()) throw new BookingAlreadyCancelledError();
+    this.status = BookingStatus.CANCELLED;
+  }
+
+  /**
    * RescheduleBooking. Returns the previous values so the use case can publish BookingRescheduled.
    * BK-08: the caller must then re-check AvailabilityPolicy, ignoring this booking.
    */
