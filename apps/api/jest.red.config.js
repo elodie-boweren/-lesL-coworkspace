@@ -7,9 +7,6 @@ module.exports = {
   testMatch: [
     '**/tests/bookRecurringSlot.test.js',
     '**/tests/bookingRecurringRoutes.test.js',
-    '**/tests/catalogAdminRoutes.test.js',
-    '**/tests/createEquipment.test.js',
-    '**/tests/createSpace.test.js',
     '**/tests/deactivateMember.test.js',
     '**/tests/getDashboard.test.js',
     '**/tests/memberStatusRoutes.test.js',

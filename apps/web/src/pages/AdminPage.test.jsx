@@ -12,12 +12,14 @@ const PENDING = [
   },
 ];
 
-// Red TDD handoff: `.fails` = expected until AdminPage is implemented. Remove `.fails` when green.
 describe('AdminPage pending members (acceptance AD-A01)', () => {
-  it.fails('lists members waiting for approval', async () => {
+  it('lists members waiting for approval', async () => {
     const fetchMock = vi.fn().mockImplementation((url) => {
       if (String(url).includes('/admin/members')) {
         return Promise.resolve(jsonResponse(PENDING));
+      }
+      if (String(url).includes('/spaces')) {
+        return Promise.resolve(jsonResponse([]));
       }
       if (String(url).includes('/admin/dashboard')) {
         return Promise.resolve(jsonResponse({ todayBookingsCount: 0, weeklyOccupancyRate: 0 }));
@@ -28,14 +30,15 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
     renderWithRouter('/admin', { member: ADMIN });
 
     expect(await screen.findByText('pending@example.com')).toBeInTheDocument();
-    expect(screen.getByText(/Camille Durand/i)).toBeInTheDocument();
+    const pendingSection = screen.getByRole('region', { name: /inscriptions en attente/i });
+    expect(within(pendingSection).getByText(/Camille Durand/i)).toBeInTheDocument();
 
     const listCall = fetchMock.mock.calls.find(([url]) => String(url).includes('/admin/members'));
     expect(listCall?.[0]).toMatch(/status=PENDING_APPROVAL/);
     expect(listCall?.[1].headers.Authorization).toBe('Bearer test-token');
   });
 
-  it.fails('approves a pending member from the list', async () => {
+  it('approves a pending member from the list', async () => {
     const fetchMock = vi.fn().mockImplementation((url, options) => {
       if (
         String(url).includes('/admin/members') &&
@@ -45,6 +48,9 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
       }
       if (String(url).includes('/approve') && options?.method === 'POST') {
         return Promise.resolve(jsonResponse({ id: 'm-pending', accountStatus: 'ACTIVE' }));
+      }
+      if (String(url).includes('/spaces')) {
+        return Promise.resolve(jsonResponse([]));
       }
       if (String(url).includes('/admin/dashboard')) {
         return Promise.resolve(jsonResponse({ todayBookingsCount: 0, weeklyOccupancyRate: 0 }));

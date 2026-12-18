@@ -31,6 +31,39 @@ function createPrismaSpaceRepository(prisma) {
       const row = await prisma.space.findUnique({ where: { id }, include: withEquipment });
       return row ? toDomain(row) : null;
     },
+    async findByName(name) {
+      const row = await prisma.space.findUnique({ where: { name }, include: withEquipment });
+      return row ? toDomain(row) : null;
+    },
+    async create(space) {
+      await prisma.space.create({
+        data: {
+          id: space.id,
+          name: space.name,
+          spaceType: space.spaceType,
+          capacity: space.capacity.value,
+          isArchived: space.isArchived,
+        },
+      });
+    },
+    async update(space) {
+      await prisma.space.update({
+        where: { id: space.id },
+        data: {
+          name: space.name,
+          capacity: space.capacity.value,
+          isArchived: space.isArchived,
+        },
+      });
+    },
+    async attachEquipment(spaceId, equipmentId) {
+      await prisma.spaceEquipment.create({ data: { spaceId, equipmentId } });
+    },
+    async detachEquipment(spaceId, equipmentId) {
+      await prisma.spaceEquipment.delete({
+        where: { spaceId_equipmentId: { spaceId, equipmentId } },
+      });
+    },
   };
 }
 
