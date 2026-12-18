@@ -62,25 +62,61 @@ export function isoDateToFr(isoDate) {
   return `${day}/${month}/${year}`;
 }
 
+/**
+ * Accepts flexible 24h inputs and returns `HH:mm`, or null if invalid.
+ * Examples: "9", "9:00", "9h", "9h30", "930", "09:00".
+ */
+export function normalizeTimeInput(raw) {
+  let s = String(raw ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/h/, ':')
+    .replace(/\./g, ':')
+    .replace(/:$/, '');
+  if (!s) return null;
+
+  // Keep HH:mm:ss from native pickers / paste, then drop seconds.
+  const withSeconds = /^(\d{1,2}):(\d{1,2}):(\d{1,2})$/.exec(s);
+  if (withSeconds) {
+    s = `${withSeconds[1]}:${withSeconds[2]}`;
+  }
+
+  let hour;
+  let minute = 0;
+
+  const withColon = /^(\d{1,2}):(\d{1,2})$/.exec(s);
+  if (withColon) {
+    hour = Number(withColon[1]);
+    minute = Number(withColon[2]);
+  } else if (/^\d{1,2}$/.test(s)) {
+    hour = Number(s);
+  } else if (/^\d{3}$/.test(s)) {
+    hour = Number(s.slice(0, 1));
+    minute = Number(s.slice(1));
+  } else if (/^\d{4}$/.test(s)) {
+    hour = Number(s.slice(0, 2));
+    minute = Number(s.slice(2));
+  } else {
+    return null;
+  }
+
+  if (!Number.isInteger(hour) || !Number.isInteger(minute)) return null;
+  if (hour > 23 || minute > 59) return null;
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
 /** Builds an ISO UTC instant from French date + 24h time in Europe/Paris. */
 export function toIsoDateTime(date, time) {
   const frDate = parseFrDate(date);
-  const timeMatch = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(String(time ?? '').trim());
-  if (!frDate || !timeMatch) return null;
-  const hour = Number(timeMatch[1]);
-  const minute = Number(timeMatch[2]);
-  const second = Number(timeMatch[3] ?? '00');
-  if (hour > 23 || minute > 59 || second > 59) return null;
+  const normalizedTime = normalizeTimeInput(time);
+  if (!frDate || !normalizedTime) return null;
+  const [hourStr, minuteStr] = normalizedTime.split(':');
+  const hour = Number(hourStr);
+  const minute = Number(minuteStr);
   if (frDate.month < 1 || frDate.month > 12 || frDate.day < 1 || frDate.day > 31) return null;
 
-  const parsed = parisWallTimeToUtcDate(
-    frDate.year,
-    frDate.month,
-    frDate.day,
-    hour,
-    minute,
-    second,
-  );
+  const parsed = parisWallTimeToUtcDate(frDate.year, frDate.month, frDate.day, hour, minute);
   if (Number.isNaN(parsed.getTime())) return null;
 
   // Reject impossible calendar dates that would roll over (e.g. 31/02).
@@ -125,4 +161,16 @@ export function formatParisTime(value) {
 /** Short range for the floor plan, e.g. "14:00–15:00". */
 export function formatParisTimeRange(startsAt, endsAt) {
   return `${formatParisTime(startsAt)}–${formatParisTime(endsAt)}`;
+}
+
+/** Paris wall date as `jj/mm/aaaa` from a stored UTC instant. */
+export function isoInstantToFrDate(value) {
+  const parts = parisParts(new Date(value));
+  return `${parts.day}/${parts.month}/${parts.year}`;
+}
+
+/** Paris wall time as `HH:mm` from a stored UTC instant. */
+export function isoInstantToParisTime(value) {
+  const parts = parisParts(new Date(value));
+  return `${parts.hour}:${parts.minute}`;
 }

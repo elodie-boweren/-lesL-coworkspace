@@ -1,9 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import Button from '../components/ui/Button.jsx';
-import { cancelBooking, listMyBookings } from '../features/booking/bookingApi.js';
+import PickerTextField from '../components/ui/PickerTextField.jsx';
+import {
+  cancelBooking,
+  listMyBookings,
+  rescheduleBooking,
+} from '../features/booking/bookingApi.js';
 import { bookErrorMessage } from '../features/booking/errorMessages.js';
-import { formatParisSlot } from '../lib/parisDateTime.js';
+import {
+  formatParisSlot,
+  isoInstantToFrDate,
+  isoInstantToParisTime,
+  toIsoDateTime,
+} from '../lib/parisDateTime.js';
 import styles from './MyBookingsPage.module.css';
 
 const TAB = {
@@ -33,15 +43,22 @@ export function isBookingPast(booking, now = new Date()) {
 }
 
 /** Confirmed booking past the 1 h modification deadline (API rule). */
-export function isCancellationLocked(booking, now = new Date()) {
+export function isModificationLocked(booking, now = new Date()) {
   if (booking.status !== 'CONFIRMED') return false;
   const deadline = new Date(booking.startsAt).getTime() - MODIFICATION_DEADLINE_MS;
   return now.getTime() > deadline;
 }
 
+/** @deprecated Prefer isModificationLocked — same BK-07 rule. */
+export const isCancellationLocked = isModificationLocked;
+
 /** Upcoming confirmed slot inside the lock window, not yet started. */
 export function isBookingImminent(booking, now = new Date()) {
-  return isCancellationLocked(booking, now) && !isBookingOngoing(booking, now) && isBookingUpcoming(booking, now);
+  return (
+    isModificationLocked(booking, now) &&
+    !isBookingOngoing(booking, now) &&
+    isBookingUpcoming(booking, now)
+  );
 }
 
 function statusLabel(booking, now = new Date()) {
@@ -64,9 +81,20 @@ function sortPast(bookings) {
   return [...bookings].sort((a, b) => new Date(b.startsAt) - new Date(a.startsAt));
 }
 
+function bookingToFormValues(booking) {
+  return {
+    date: isoInstantToFrDate(booking.startsAt),
+    start: isoInstantToParisTime(booking.startsAt),
+    end: isoInstantToParisTime(booking.endsAt),
+  };
+}
+
 export default function MyBookingsPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState(TAB.UPCOMING);
+  const [editingId, setEditingId] = useState(null);
+  const [editValues, setEditValues] = useState({ date: '', start: '', end: '' });
+  const [editFormError, setEditFormError] = useState(null);
 
   const bookingsQuery = useQuery({
     queryKey: ['my-bookings'],
@@ -82,18 +110,69 @@ export default function MyBookingsPage() {
     },
   });
 
+  const rescheduleMutation = useMutation({
+    mutationFn: rescheduleBooking,
+    onSuccess: () => {
+      setEditingId(null);
+      setEditFormError(null);
+      queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['occupancy'] });
+    },
+  });
+
   const { upcoming, past } = useMemo(() => {
     const now = new Date();
     const all = bookingsQuery.data ?? [];
     return {
-      upcoming: sortUpcoming(all.filter((b) => isBookingUpcoming(b, now)), now),
+      upcoming: sortUpcoming(
+        all.filter((b) => isBookingUpcoming(b, now)),
+        now,
+      ),
       past: sortPast(all.filter((b) => isBookingPast(b, now))),
     };
   }, [bookingsQuery.data]);
 
   const visibleBookings = activeTab === TAB.UPCOMING ? upcoming : past;
 
+  const closeEdit = () => {
+    setEditingId(null);
+    setEditFormError(null);
+    rescheduleMutation.reset();
+  };
+
+  const openEdit = (booking) => {
+    setEditingId(booking.id);
+    setEditValues(bookingToFormValues(booking));
+    setEditFormError(null);
+    cancelMutation.reset();
+    rescheduleMutation.reset();
+  };
+
+  const handleEditChange = (event) => {
+    const { name, value } = event.target;
+    setEditValues((current) => ({ ...current, [name]: value }));
+    setEditFormError(null);
+    if (rescheduleMutation.isError) rescheduleMutation.reset();
+  };
+
+  const handleReschedule = (event, booking) => {
+    event.preventDefault();
+    const startsAt = toIsoDateTime(editValues.date, editValues.start);
+    const endsAt = toIsoDateTime(editValues.date, editValues.end);
+    if (!startsAt || !endsAt) {
+      setEditFormError('Indiquez une date (jj/mm/aaaa) et des heures en 24 h (HH:mm).');
+      return;
+    }
+    setEditFormError(null);
+    rescheduleMutation.mutate({
+      bookingId: booking.id,
+      startsAt,
+      endsAt,
+    });
+  };
+
   const handleCancel = (bookingId) => {
+    closeEdit();
     cancelMutation.mutate(bookingId);
   };
 
@@ -114,7 +193,10 @@ export default function MyBookingsPage() {
           aria-selected={activeTab === TAB.UPCOMING}
           aria-controls="panel-upcoming"
           className={`${styles.tab} ${activeTab === TAB.UPCOMING ? styles.tabActive : ''}`}
-          onClick={() => setActiveTab(TAB.UPCOMING)}
+          onClick={() => {
+            setActiveTab(TAB.UPCOMING);
+            closeEdit();
+          }}
         >
           À venir & en cours
           {bookingsQuery.isSuccess && (
@@ -128,7 +210,10 @@ export default function MyBookingsPage() {
           aria-selected={activeTab === TAB.PAST}
           aria-controls="panel-past"
           className={`${styles.tab} ${activeTab === TAB.PAST ? styles.tabActive : ''}`}
-          onClick={() => setActiveTab(TAB.PAST)}
+          onClick={() => {
+            setActiveTab(TAB.PAST);
+            closeEdit();
+          }}
         >
           Passées
           {bookingsQuery.isSuccess && <span className={styles.tabCount}>{past.length}</span>}
@@ -166,12 +251,17 @@ export default function MyBookingsPage() {
               {visibleBookings.map((booking) => {
                 const ongoing = isBookingOngoing(booking);
                 const imminent = isBookingImminent(booking);
-                const locked = isCancellationLocked(booking);
+                const locked = isModificationLocked(booking);
                 const cancelled = booking.status === 'CANCELLED';
-                const canCancel =
+                const canModify =
                   activeTab === TAB.UPCOMING && booking.status === 'CONFIRMED' && !locked;
+                const isEditing = editingId === booking.id;
                 const isCancelling =
                   cancelMutation.isPending && cancelMutation.variables === booking.id;
+                const isSaving =
+                  rescheduleMutation.isPending &&
+                  rescheduleMutation.variables?.bookingId === booking.id;
+                const spaceLabel = booking.spaceName ?? booking.spaceId;
 
                 return (
                   <li
@@ -193,30 +283,94 @@ export default function MyBookingsPage() {
                           En cours
                         </p>
                       )}
-                      {cancelled && (
-                        <p className={styles.cancelledBadge}>Annulée</p>
-                      )}
-                      <h2 className={styles.spaceName}>{booking.spaceName ?? booking.spaceId}</h2>
+                      {cancelled && <p className={styles.cancelledBadge}>Annulée</p>}
+                      <h2 className={styles.spaceName}>{spaceLabel}</h2>
                       <p className={styles.meta}>
                         {formatParisSlot(booking.startsAt, booking.endsAt)}
                       </p>
                       <p className={styles.status}>{statusLabel(booking)}</p>
                       {imminent && (
-                        <p className={styles.lockHint}>Annulation fermée (&lt; 1 h)</p>
+                        <p className={styles.lockHint}>Modification fermée (&lt; 1 h)</p>
                       )}
                       {ongoing && (
-                        <p className={styles.lockHint}>Annulation fermée pendant le créneau</p>
+                        <p className={styles.lockHint}>Modification fermée pendant le créneau</p>
+                      )}
+
+                      {isEditing && (
+                        <form
+                          className={styles.editForm}
+                          aria-label={`Modifier ${spaceLabel}`}
+                          onSubmit={(event) => handleReschedule(event, booking)}
+                          noValidate
+                        >
+                          <PickerTextField
+                            kind="date"
+                            label="Date"
+                            name="date"
+                            value={editValues.date}
+                            onChange={handleEditChange}
+                            required
+                            disabled={isSaving}
+                          />
+                          <PickerTextField
+                            kind="time"
+                            label="Début"
+                            name="start"
+                            value={editValues.start}
+                            onChange={handleEditChange}
+                            required
+                            disabled={isSaving}
+                          />
+                          <PickerTextField
+                            kind="time"
+                            label="Fin"
+                            name="end"
+                            value={editValues.end}
+                            onChange={handleEditChange}
+                            required
+                            disabled={isSaving}
+                          />
+                          {(editFormError || rescheduleMutation.isError) && (
+                            <p role="alert" className={styles.alert}>
+                              {editFormError ?? bookErrorMessage(rescheduleMutation.error)}
+                            </p>
+                          )}
+                          <div className={styles.editActions}>
+                            <Button type="submit" disabled={isSaving}>
+                              {isSaving ? 'Enregistrement…' : 'Enregistrer'}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              disabled={isSaving}
+                              onClick={closeEdit}
+                            >
+                              Fermer
+                            </Button>
+                          </div>
+                        </form>
                       )}
                     </div>
-                    {canCancel && (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={cancelMutation.isPending}
-                        onClick={() => handleCancel(booking.id)}
-                      >
-                        {isCancelling ? 'Annulation…' : 'Annuler'}
-                      </Button>
+
+                    {canModify && !isEditing && (
+                      <div className={styles.cardActions}>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={cancelMutation.isPending || rescheduleMutation.isPending}
+                          onClick={() => openEdit(booking)}
+                        >
+                          Modifier
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={cancelMutation.isPending || rescheduleMutation.isPending}
+                          onClick={() => handleCancel(booking.id)}
+                        >
+                          {isCancelling ? 'Annulation…' : 'Annuler'}
+                        </Button>
+                      </div>
                     )}
                   </li>
                 );

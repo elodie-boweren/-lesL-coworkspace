@@ -1,17 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Button from '../components/ui/Button.jsx';
+import PickerTextField from '../components/ui/PickerTextField.jsx';
 import { createBooking, listOccupancy } from '../features/booking/bookingApi.js';
 import { bookErrorMessage, catalogErrorMessage } from '../features/booking/errorMessages.js';
 import { listSpaces } from '../features/catalog/catalogApi.js';
-import {
-  formatParisTime,
-  formatParisTimeRange,
-  frDateToIsoValue,
-  isoDateToFr,
-  toIsoDateTime,
-} from '../lib/parisDateTime.js';
+import { formatParisTime, formatParisTimeRange, toIsoDateTime } from '../lib/parisDateTime.js';
 import styles from './FloorPlanPage.module.css';
 
 const TYPE_FILTERS = [
@@ -60,93 +55,6 @@ function deskShortLabel(name) {
 
 function spaceEquipmentLabels(space) {
   return (space.equipment ?? []).map((item) => item.label);
-}
-
-function timeToPickerValue(time) {
-  const match = /^(\d{2}):(\d{2})/.exec(String(time ?? '').trim());
-  return match ? `${match[1]}:${match[2]}` : '';
-}
-
-function normalizeTimeValue(time) {
-  const match = /^(\d{2}):(\d{2})/.exec(String(time ?? '').trim());
-  return match ? `${match[1]}:${match[2]}` : '';
-}
-
-/**
- * Text field in French display format, with a native date/time picker trigger.
- * @param {{ kind: 'date' | 'time', label: string, name: string, value: string, onChange: Function, disabled?: boolean, required?: boolean }} props
- */
-function PickerTextField({ kind, label, name, value, onChange, disabled, required }) {
-  const inputId = useId();
-  const pickerRef = useRef(null);
-  const isDate = kind === 'date';
-  const pickerValue = isDate ? frDateToIsoValue(value) : timeToPickerValue(value);
-
-  const openPicker = () => {
-    const picker = pickerRef.current;
-    if (!picker || disabled) return;
-    if (typeof picker.showPicker === 'function') {
-      try {
-        picker.showPicker();
-        return;
-      } catch {
-        // Fall through to click() when showPicker is blocked.
-      }
-    }
-    picker.click();
-  };
-
-  const handlePickerChange = (event) => {
-    const raw = event.target.value;
-    const next = isDate ? isoDateToFr(raw) : normalizeTimeValue(raw);
-    onChange({ target: { name, value: next } });
-  };
-
-  return (
-    <div className={styles.pickerField}>
-      <label htmlFor={inputId} className={styles.pickerLabel}>
-        {label}
-      </label>
-      <div className={styles.pickerControl}>
-        <input
-          id={inputId}
-          className={styles.pickerText}
-          name={name}
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder={isDate ? 'jj/mm/aaaa' : 'HH:mm'}
-          title={isDate ? 'Format : jj/mm/aaaa' : 'Format 24 h : HH:mm'}
-          value={value}
-          onChange={onChange}
-          required={required}
-          disabled={disabled}
-        />
-        <input
-          ref={pickerRef}
-          className={styles.nativePicker}
-          type={isDate ? 'date' : 'time'}
-          value={pickerValue}
-          onChange={handlePickerChange}
-          disabled={disabled}
-          tabIndex={-1}
-          step={isDate ? undefined : 60}
-          aria-label={
-            isDate ? `Choisir ${label.toLowerCase()}` : `Choisir l'heure ${label.toLowerCase()}`
-          }
-        />
-        <button
-          type="button"
-          className={styles.pickerButton}
-          onClick={openPicker}
-          disabled={disabled}
-          aria-label={isDate ? 'Ouvrir le calendrier' : 'Ouvrir le sélecteur d’heure'}
-        >
-          <span className={isDate ? styles.iconCalendar : styles.iconClock} aria-hidden="true" />
-        </button>
-      </div>
-    </div>
-  );
 }
 
 export default function FloorPlanPage() {

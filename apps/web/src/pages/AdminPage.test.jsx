@@ -88,6 +88,132 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
   });
 });
 
+const SPACES = [
+  {
+    id: 'space-1',
+    name: 'Salle Ada',
+    spaceType: 'MEETING_ROOM',
+    capacity: 4,
+    isArchived: false,
+    equipment: [],
+  },
+  {
+    id: 'desk-1',
+    name: 'Poste 01',
+    spaceType: 'DESK',
+    capacity: 1,
+    isArchived: false,
+    equipment: [],
+  },
+];
+
+function mockAdminFetch(overrides = {}) {
+  return vi.fn().mockImplementation((url, options) => {
+    const path = String(url);
+    if (overrides[path]) {
+      return overrides[path](url, options);
+    }
+    if (path.includes('/admin/members')) {
+      return Promise.resolve(jsonResponse([]));
+    }
+    if (path.includes('/spaces')) {
+      return Promise.resolve(jsonResponse(SPACES));
+    }
+    if (path.includes('/equipment')) {
+      return Promise.resolve(jsonResponse([]));
+    }
+    if (path.includes('/admin/dashboard')) {
+      return Promise.resolve(jsonResponse({ todayBookingsCount: 0, weeklyOccupancyRate: 0 }));
+    }
+    return Promise.resolve(jsonResponse({}));
+  });
+}
+
+describe('AdminPage spaces CRUD', () => {
+  it('creates a meeting room via POST /spaces', async () => {
+    const fetchMock = mockAdminFetch({
+      '/api/spaces': (_url, options) => {
+        if (options?.method === 'POST') {
+          return Promise.resolve(
+            jsonResponse({
+              id: 'space-new',
+              name: 'Salle Curie',
+              spaceType: 'MEETING_ROOM',
+              capacity: 6,
+              isArchived: false,
+              equipment: [],
+            }, 201),
+          );
+        }
+        return Promise.resolve(jsonResponse(SPACES));
+      },
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderWithRouter('/admin', { member: ADMIN });
+
+    const form = await screen.findByRole('form', { name: /créer un espace/i });
+    await user.type(within(form).getByLabelText(/^nom$/i), 'Salle Curie');
+    await user.selectOptions(within(form).getByLabelText(/^type$/i), 'MEETING_ROOM');
+    await user.clear(within(form).getByLabelText(/^capacité$/i));
+    await user.type(within(form).getByLabelText(/^capacité$/i), '6');
+    await user.click(within(form).getByRole('button', { name: /^créer$/i }));
+
+    const createCall = fetchMock.mock.calls.find(
+      ([url, options]) => url === '/api/spaces' && options?.method === 'POST',
+    );
+    expect(createCall).toBeTruthy();
+    expect(JSON.parse(createCall[1].body)).toEqual({
+      name: 'Salle Curie',
+      spaceType: 'MEETING_ROOM',
+      capacity: 6,
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent(/espace créé/i);
+  });
+
+  it('updates a space via PATCH /spaces/:id from the manage modal', async () => {
+    const fetchMock = mockAdminFetch({
+      '/api/spaces/space-1': (_url, options) => {
+        if (options?.method === 'PATCH') {
+          return Promise.resolve(
+            jsonResponse({
+              ...SPACES[0],
+              name: 'Salle Ada Bis',
+              capacity: 8,
+            }),
+          );
+        }
+        return Promise.resolve(jsonResponse({}));
+      },
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderWithRouter('/admin', { member: ADMIN });
+
+    await screen.findByText('Salle Ada');
+    await user.click(screen.getAllByRole('button', { name: /^gérer$/i })[0]);
+
+    const form = await screen.findByRole('form', { name: /modifier l’espace/i });
+    await user.clear(within(form).getByLabelText(/^nom$/i));
+    await user.type(within(form).getByLabelText(/^nom$/i), 'Salle Ada Bis');
+    await user.clear(within(form).getByLabelText(/^capacité$/i));
+    await user.type(within(form).getByLabelText(/^capacité$/i), '8');
+    await user.click(within(form).getByRole('button', { name: /^enregistrer$/i }));
+
+    const patchCall = fetchMock.mock.calls.find(
+      ([url, options]) => url === '/api/spaces/space-1' && options?.method === 'PATCH',
+    );
+    expect(patchCall).toBeTruthy();
+    expect(JSON.parse(patchCall[1].body)).toEqual({
+      name: 'Salle Ada Bis',
+      capacity: 8,
+    });
+    expect(await within(screen.getByRole('dialog')).findByRole('status')).toHaveTextContent(
+      /espace mis à jour/i,
+    );
+  });
+});
+
 describe('AdminPage dashboard (acceptance AD-A03)', () => {
   it.fails('shows today’s bookings and weekly occupancy', async () => {
     vi.stubGlobal(

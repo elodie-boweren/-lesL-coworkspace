@@ -7,6 +7,7 @@ import { apiDelete, apiGet, apiPatch, apiPost, apiUpload } from '../../lib/apiCl
  *   POST /admin/members/:id/approve
  *   GET  /spaces?includeArchived=true
  *   POST /spaces
+ *   PATCH /spaces/:id  { name?, capacity? }
  *   POST /spaces/:id/archive | /unarchive
  *   POST /spaces/:id/photo (multipart)
  *   DELETE /spaces/:id/photo
@@ -35,6 +36,13 @@ export function createSpace({ name, spaceType, capacity }) {
     spaceType,
     ...(capacity !== undefined && capacity !== '' ? { capacity: Number(capacity) } : {}),
   });
+}
+
+export function updateSpace(spaceId, { name, capacity }) {
+  const body = {};
+  if (name !== undefined) body.name = name;
+  if (capacity !== undefined && capacity !== '') body.capacity = Number(capacity);
+  return apiPatch(`/spaces/${spaceId}`, body);
 }
 
 export function archiveSpace(spaceId) {

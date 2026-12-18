@@ -123,7 +123,7 @@ describe('MyBookingsPage (acceptance BK-A16)', () => {
     vi.useRealTimers();
   });
 
-  it('marks imminent bookings as locked and hides cancel', async () => {
+  it('marks imminent bookings as locked and hides modify/cancel', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     // booking-1 starts 09:00Z → lock after 08:00Z
     vi.setSystemTime(new Date('2027-03-15T08:30:00.000Z'));
@@ -132,14 +132,94 @@ describe('MyBookingsPage (acceptance BK-A16)', () => {
 
     const imminentCard = (await screen.findByText('Poste 01')).closest('li');
     expect(within(imminentCard).getByText('Confirmée')).toBeInTheDocument();
-    expect(within(imminentCard).getByText(/annulation fermée/i)).toBeInTheDocument();
+    expect(within(imminentCard).getByText(/modification fermée/i)).toBeInTheDocument();
+    expect(within(imminentCard).queryByRole('button', { name: /^modifier$/i })).not.toBeInTheDocument();
     expect(within(imminentCard).queryByRole('button', { name: /^annuler$/i })).not.toBeInTheDocument();
     expect(imminentCard.className).toMatch(/cardImminent/);
 
     const openCard = screen.getByText('Salle Ada').closest('li');
+    expect(within(openCard).getByRole('button', { name: /^modifier$/i })).toBeInTheDocument();
     expect(within(openCard).getByRole('button', { name: /^annuler$/i })).toBeInTheDocument();
 
     vi.useRealTimers();
+  });
+
+  it('reschedules a booking via PATCH /bookings/:id', async () => {
+    const fetchMock = vi.fn().mockImplementation((url, options) => {
+      if (
+        String(url) === '/api/bookings' &&
+        (!options || !options.method || options.method === 'GET')
+      ) {
+        return Promise.resolve(jsonResponse(BOOKINGS));
+      }
+      if (String(url) === '/api/bookings/booking-1' && options?.method === 'PATCH') {
+        return Promise.resolve(
+          jsonResponse({
+            ...BOOKINGS[0],
+            startsAt: '2027-03-15T11:00:00.000Z',
+            endsAt: '2027-03-15T12:00:00.000Z',
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderWithRouter('/mes-reservations', { member: MEMBER });
+
+    const card = (await screen.findByText('Poste 01')).closest('li');
+    await user.click(within(card).getByRole('button', { name: /^modifier$/i }));
+
+    const form = within(card).getByRole('form', { name: /modifier poste 01/i });
+    await user.clear(within(form).getByLabelText(/^début$/i));
+    await user.type(within(form).getByLabelText(/^début$/i), '12:00');
+    await user.clear(within(form).getByLabelText(/^fin$/i));
+    await user.type(within(form).getByLabelText(/^fin$/i), '13:00');
+    await user.click(within(form).getByRole('button', { name: /^enregistrer$/i }));
+
+    const patchCall = fetchMock.mock.calls.find(
+      ([url, options]) => url === '/api/bookings/booking-1' && options?.method === 'PATCH',
+    );
+    expect(patchCall).toBeTruthy();
+    expect(JSON.parse(patchCall[1].body)).toEqual({
+      startsAt: '2027-03-15T11:00:00.000Z',
+      endsAt: '2027-03-15T12:00:00.000Z',
+    });
+  });
+
+  it('shows the API conflict message when the new slot is taken', async () => {
+    const fetchMock = vi.fn().mockImplementation((url, options) => {
+      if (
+        String(url) === '/api/bookings' &&
+        (!options || !options.method || options.method === 'GET')
+      ) {
+        return Promise.resolve(jsonResponse(BOOKINGS));
+      }
+      if (String(url) === '/api/bookings/booking-1' && options?.method === 'PATCH') {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              code: 'SLOT_ALREADY_BOOKED',
+              message: 'Cet espace est déjà réservé sur ce créneau.',
+            },
+            409,
+          ),
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderWithRouter('/mes-reservations', { member: MEMBER });
+
+    const card = (await screen.findByText('Poste 01')).closest('li');
+    await user.click(within(card).getByRole('button', { name: /^modifier$/i }));
+    const form = within(card).getByRole('form', { name: /modifier poste 01/i });
+    await user.click(within(form).getByRole('button', { name: /^enregistrer$/i }));
+
+    expect(await within(form).findByRole('alert')).toHaveTextContent(
+      /déjà réservé sur ce créneau/i,
+    );
   });
 
   it('shows an empty state when the member has no upcoming bookings', async () => {

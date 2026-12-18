@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost } from '../../lib/apiClient.js';
+import { apiDelete, apiGet, apiPatch, apiPost } from '../../lib/apiClient.js';
 
 /**
  * Booking HTTP (apps/api/src/booking/http/bookingRoutes.js).
@@ -8,6 +8,10 @@ import { apiDelete, apiGet, apiPost } from '../../lib/apiClient.js';
  *   POST /bookings  { spaceId, startsAt, endsAt }
  *     201 → confirmed booking
  *     409 → slot/member conflict
+ *   PATCH /bookings/:id { startsAt, endsAt, spaceId? }
+ *     200 → rescheduled booking
+ *     409 → SLOT_ALREADY_BOOKED / MEMBER_ALREADY_BOOKED
+ *     422 → MODIFICATION_DEADLINE_PASSED
  *   DELETE /bookings/:id           → cancel own booking
  */
 
@@ -21,6 +25,14 @@ export function listOccupancy() {
 
 export function createBooking({ spaceId, startsAt, endsAt }) {
   return apiPost('/bookings', { spaceId, startsAt, endsAt });
+}
+
+export function rescheduleBooking({ bookingId, startsAt, endsAt, spaceId }) {
+  return apiPatch(`/bookings/${bookingId}`, {
+    startsAt,
+    endsAt,
+    ...(spaceId ? { spaceId } : {}),
+  });
 }
 
 export function cancelBooking(bookingId) {

@@ -16,6 +16,7 @@ import {
   listSpaces,
   unarchiveSpace,
   updateEquipment,
+  updateSpace,
   uploadSpacePhoto,
 } from '../features/admin/adminApi.js';
 import { adminErrorMessage } from '../features/admin/errorMessages.js';
@@ -44,6 +45,7 @@ export default function AdminPage() {
     spaceType: 'MEETING_ROOM',
     capacity: '4',
   });
+  const [editSpaceForm, setEditSpaceForm] = useState({ name: '', capacity: '' });
   const [equipmentLabel, setEquipmentLabel] = useState('');
   const [editingEquipmentId, setEditingEquipmentId] = useState(null);
   const [editingLabel, setEditingLabel] = useState('');
@@ -78,6 +80,14 @@ export default function AdminPage() {
   );
 
   useEffect(() => {
+    if (!selectedSpace) return;
+    setEditSpaceForm({
+      name: selectedSpace.name,
+      capacity: String(selectedSpace.capacity),
+    });
+  }, [selectedSpace]);
+
+  useEffect(() => {
     if (!selectedSpaceId) return undefined;
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
@@ -103,6 +113,15 @@ export default function AdminPage() {
     onSuccess: () => {
       setSpaceMessage('Espace créé.');
       setSpaceForm({ name: '', spaceType: 'MEETING_ROOM', capacity: '4' });
+      invalidateCatalog(queryClient);
+    },
+  });
+
+  const updateSpaceMutation = useMutation({
+    mutationFn: ({ spaceId, name, capacity }) => updateSpace(spaceId, { name, capacity }),
+    onSuccess: () => {
+      setModalMessage('Espace mis à jour.');
+      setSpaceMessage('Espace mis à jour.');
       invalidateCatalog(queryClient);
     },
   });
@@ -189,17 +208,25 @@ export default function AdminPage() {
     setSelectedSpaceId(null);
     setAttachEquipmentId('');
     setModalMessage('');
+    updateSpaceMutation.reset();
   };
 
   const openSpaceModal = (spaceId) => {
     setSelectedSpaceId(spaceId);
     setAttachEquipmentId('');
     setModalMessage('');
+    updateSpaceMutation.reset();
   };
 
   const handleSpaceChange = (event) => {
     const { name, value } = event.target;
     setSpaceForm((current) => ({ ...current, [name]: value }));
+  };
+
+  const handleEditSpaceChange = (event) => {
+    const { name, value } = event.target;
+    setEditSpaceForm((current) => ({ ...current, [name]: value }));
+    if (updateSpaceMutation.isError) updateSpaceMutation.reset();
   };
 
   const handleCreateSpace = (event) => {
@@ -210,6 +237,17 @@ export default function AdminPage() {
       spaceType: spaceForm.spaceType,
       capacity: spaceForm.spaceType === 'DESK' ? 1 : spaceForm.capacity,
     });
+  };
+
+  const handleUpdateSpace = (event) => {
+    event.preventDefault();
+    if (!selectedSpace) return;
+    setModalMessage('');
+    const payload = { spaceId: selectedSpace.id, name: editSpaceForm.name.trim() };
+    if (selectedSpace.spaceType === 'MEETING_ROOM') {
+      payload.capacity = editSpaceForm.capacity;
+    }
+    updateSpaceMutation.mutate(payload);
   };
 
   const handleCreateEquipment = (event) => {
@@ -246,6 +284,7 @@ export default function AdminPage() {
   const spaceActionError =
     spacesQuery.error ||
     createSpaceMutation.error ||
+    updateSpaceMutation.error ||
     archiveMutation.error ||
     unarchiveMutation.error ||
     attachMutation.error ||
@@ -565,6 +604,42 @@ export default function AdminPage() {
                 {modalMessage}
               </p>
             )}
+
+            <form
+              className={styles.modalBlock}
+              onSubmit={handleUpdateSpace}
+              aria-label="Modifier l’espace"
+            >
+              <h3 className={styles.listTitle}>Informations</h3>
+              <TextField
+                label="Nom"
+                name="name"
+                value={editSpaceForm.name}
+                onChange={handleEditSpaceChange}
+                required
+              />
+              <p className={styles.rowMeta}>
+                Type : {spaceTypeLabel(selectedSpace.spaceType)} (non modifiable)
+              </p>
+              {selectedSpace.spaceType === 'MEETING_ROOM' ? (
+                <TextField
+                  label="Capacité"
+                  name="capacity"
+                  type="number"
+                  min="1"
+                  value={editSpaceForm.capacity}
+                  onChange={handleEditSpaceChange}
+                  required
+                />
+              ) : (
+                <p className={styles.muted}>Capacité fixe : 1 place</p>
+              )}
+              <div className={styles.formActions}>
+                <Button type="submit" disabled={updateSpaceMutation.isPending}>
+                  {updateSpaceMutation.isPending ? 'Enregistrement…' : 'Enregistrer'}
+                </Button>
+              </div>
+            </form>
 
             <div className={styles.modalBlock}>
               <h3 className={styles.listTitle}>Photo</h3>
