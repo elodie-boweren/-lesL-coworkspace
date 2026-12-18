@@ -7,11 +7,21 @@ const SPACES = [
   { id: 'room-1', name: 'Salle Ada', spaceType: 'MEETING_ROOM', capacity: 4 },
 ];
 
-function mockSpacesFetch(spaces = SPACES, occupancy = []) {
+function mockSpacesFetch(spaces = SPACES, occupancy = [], weekSlots = []) {
   return vi.fn().mockImplementation((url) => {
     const path = String(url);
     if (path.includes('/occupancy')) {
       return Promise.resolve(jsonResponse(occupancy));
+    }
+    if (path.includes('/availability/week')) {
+      return Promise.resolve(
+        jsonResponse({
+          spaceId: 'room-1',
+          weekStart: '2027-03-15',
+          weekEnd: '2027-03-20',
+          slots: weekSlots,
+        }),
+      );
     }
     if (path.includes('/spaces')) {
       return Promise.resolve(jsonResponse(spaces));
@@ -75,8 +85,9 @@ describe('FloorPlanPage (acceptance SC-A01 / list spaces)', () => {
 
     fireEvent.click(room);
     const detail = screen.getByRole('complementary', { name: /détail de l'espace/i });
-    expect(within(detail).getByText('Réservé bientôt')).toBeInTheDocument();
-    expect(within(detail).getByText('14:00–15:00')).toBeInTheDocument();
+    expect(within(detail).getByText(/réservée à 14:00/i)).toBeInTheDocument();
+    expect(within(detail).getByText(/prochains créneaux libres/i)).toBeInTheDocument();
+    expect(within(detail).queryByRole('form', { name: /réserver/i })).not.toBeInTheDocument();
   });
 
   it('filters meeting rooms via GET /spaces?type=MEETING_ROOM', async () => {
@@ -84,6 +95,9 @@ describe('FloorPlanPage (acceptance SC-A01 / list spaces)', () => {
       const path = String(url);
       if (path.includes('/occupancy')) {
         return Promise.resolve(jsonResponse([]));
+      }
+      if (path.includes('/availability/week')) {
+        return Promise.resolve(jsonResponse({ slots: [] }));
       }
       if (path.includes('type=MEETING_ROOM')) {
         return Promise.resolve(jsonResponse([SPACES[1]]));
@@ -154,6 +168,8 @@ describe('FloorPlanPage book form (acceptance BK-A01)', () => {
   async function openBookForm(user) {
     await screen.findByText('Poste 01');
     await user.click(screen.getByRole('button', { name: /poste 01/i }));
+    const detail = screen.getByRole('complementary', { name: /détail de l'espace/i });
+    await user.click(within(detail).getByRole('button', { name: /réserver ce poste/i }));
   }
 
   it('fills French date/time from the native pickers', async () => {
@@ -185,6 +201,16 @@ describe('FloorPlanPage book form (acceptance BK-A01)', () => {
       const path = String(url);
       if (path.includes('/occupancy')) {
         return Promise.resolve(jsonResponse([]));
+      }
+      if (path.includes('/availability/week')) {
+        return Promise.resolve(
+          jsonResponse({
+            spaceId: 'desk-1',
+            weekStart: '2027-03-15',
+            weekEnd: '2027-03-20',
+            slots: [],
+          }),
+        );
       }
       if (path.includes('/spaces') && (!options || options.method === 'GET' || !options.method)) {
         return Promise.resolve(jsonResponse(SPACES));

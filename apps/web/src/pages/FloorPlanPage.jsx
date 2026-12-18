@@ -9,10 +9,16 @@ import {
   createBooking,
   createRecurringBooking,
   listOccupancy,
+  listWeeklyAvailability,
 } from '../features/booking/bookingApi.js';
 import { bookErrorMessage, catalogErrorMessage } from '../features/booking/errorMessages.js';
+import { nextFreeSlots } from '../features/booking/nextFreeSlots.js';
 import { listSpaces } from '../features/catalog/catalogApi.js';
-import { formatParisTime, formatParisTimeRange } from '../lib/parisDateTime.js';
+import {
+  formatParisTime,
+  formatParisTimeRange,
+  startOfParisWeek,
+} from '../lib/parisDateTime.js';
 import styles from './FloorPlanPage.module.css';
 
 const TYPE_FILTERS = [
@@ -54,6 +60,19 @@ function occupancyAriaLabel(spaceName, info) {
   return caption ? `${spaceName} — ${label} (${caption})` : `${spaceName} — ${label}`;
 }
 
+/** Detail-panel status line (mockup: “réservée à 11:00”). */
+function detailStatusLine(info, spaceType) {
+  const feminine = spaceType === 'MEETING_ROOM';
+  if (info.status === OCCUPANCY.FREE) return 'libre';
+  if (info.status === OCCUPANCY.SOON && info.startsAt) {
+    return `${feminine ? 'réservée' : 'réservé'} à ${formatParisTime(info.startsAt)}`;
+  }
+  if (info.status === OCCUPANCY.BUSY && info.endsAt) {
+    return `${feminine ? 'occupée' : 'occupé'} jusqu’à ${formatParisTime(info.endsAt)}`;
+  }
+  return OCCUPANCY_LABEL[info.status]?.toLowerCase() ?? '';
+}
+
 function deskShortLabel(name) {
   const match = String(name).match(/Poste\s+(\d+)/i);
   return match ? `P${Number(match[1])}` : name;
@@ -61,6 +80,16 @@ function deskShortLabel(name) {
 
 function spaceEquipmentLabels(space) {
   return (space.equipment ?? []).map((item) => item.label);
+}
+
+function spaceMetaLine(space) {
+  const equipment = spaceEquipmentLabels(space);
+  const parts = [
+    space.name,
+    space.capacity ? `${space.capacity} place${space.capacity > 1 ? 's' : ''}` : null,
+    equipment.length > 0 ? equipment.join(', ') : null,
+  ].filter(Boolean);
+  return parts.join(' · ');
 }
 
 function successMessageFromResult(result) {
@@ -100,6 +129,24 @@ export default function FloorPlanPage() {
     queryFn: listOccupancy,
     refetchInterval: 60_000,
   });
+
+  const weekStart = useMemo(() => startOfParisWeek(), []);
+
+  const availabilityQuery = useQuery({
+    queryKey: ['availability-week', selectedSpace?.id, weekStart],
+    queryFn: () => listWeeklyAvailability({ spaceId: selectedSpace.id, weekStart }),
+    enabled: Boolean(selectedSpace?.id) && !bookingOpen,
+  });
+
+  const freeSlots = useMemo(
+    () =>
+      nextFreeSlots({
+        busySlots: availabilityQuery.data?.slots ?? [],
+        now: new Date(),
+        limit: 2,
+      }),
+    [availabilityQuery.data?.slots],
+  );
 
   const occupancyBySpaceId = useMemo(() => {
     const map = new Map();
@@ -157,12 +204,18 @@ export default function FloorPlanPage() {
   const desks = filteredSpaces.filter((space) => space.spaceType === 'DESK');
   const rooms = filteredSpaces.filter((space) => space.spaceType === 'MEETING_ROOM');
 
+  const resetBookingState = () => {
+    setValues(emptyBookFormValues());
+    setFormError(null);
+    setLastResult(null);
+    bookMutation.reset();
+  };
+
   const handleTypeFilter = (type) => {
     setTypeFilter(type);
     setSelectedSpace(null);
     setBookingOpen(false);
-    setLastResult(null);
-    bookMutation.reset();
+    resetBookingState();
   };
 
   const toggleEquipment = (label) => {
@@ -171,14 +224,22 @@ export default function FloorPlanPage() {
     );
   };
 
-  /** One click selects the space and opens the book form (BK-A01). */
-  const openBookForm = (space) => {
+  /** Select space → detail card only (form opens via “Réserver…”). */
+  const selectSpace = (space) => {
     setSelectedSpace(space);
-    setBookingOpen(true);
-    setValues(emptyBookFormValues());
+    setBookingOpen(false);
+    resetBookingState();
+  };
+
+  const openBookingForm = (prefill = null) => {
+    setValues({
+      ...emptyBookFormValues(),
+      ...(prefill ?? {}),
+    });
     setFormError(null);
     setLastResult(null);
     bookMutation.reset();
+    setBookingOpen(true);
   };
 
   const handleChange = (event) => {
@@ -212,9 +273,14 @@ export default function FloorPlanPage() {
 
   const selectedEquipment = selectedSpace ? spaceEquipmentLabels(selectedSpace) : [];
   const selectedOccupancy = selectedSpace ? spaceOccupancy(selectedSpace.id) : FREE_OCCUPANCY;
-  const selectedOccupancyCaption = occupancyCaption(selectedOccupancy);
   const reserveLabel =
     selectedSpace?.spaceType === 'MEETING_ROOM' ? 'Réserver cette salle' : 'Réserver ce poste';
+  const statusToneClass =
+    selectedOccupancy.status === OCCUPANCY.BUSY
+      ? styles.detailStatusBusy
+      : selectedOccupancy.status === OCCUPANCY.SOON
+        ? styles.detailStatusSoon
+        : styles.detailStatusFree;
 
   return (
     <section className={styles.page} aria-labelledby="plan-title">
@@ -324,7 +390,7 @@ export default function FloorPlanPage() {
                       }`}
                       aria-label={occupancyAriaLabel(space.name, occupancy)}
                       aria-pressed={selectedSpace?.id === space.id}
-                      onClick={() => openBookForm(space)}
+                      onClick={() => selectSpace(space)}
                     >
                       <span aria-hidden="true">{deskShortLabel(space.name)}</span>
                       <span className="sr-only">{space.name}</span>
@@ -353,7 +419,7 @@ export default function FloorPlanPage() {
                       }`}
                       aria-label={occupancyAriaLabel(space.name, occupancy)}
                       aria-pressed={selectedSpace?.id === space.id}
-                      onClick={() => openBookForm(space)}
+                      onClick={() => selectSpace(space)}
                     >
                       <span className={styles.roomName}>{space.name}</span>
                       <span className={styles.roomMeta}>
@@ -376,14 +442,36 @@ export default function FloorPlanPage() {
           <p className={styles.detailEmpty}>Sélectionnez un poste ou une salle pour réserver.</p>
         )}
 
-        {selectedSpace && (
+        {selectedSpace && bookingOpen && (
+          <>
+            <header className={styles.detailHeader}>
+              <h2 className={styles.detailTitle}>Réserver</h2>
+              <p className={styles.detailMeta}>{spaceMetaLine(selectedSpace)}</p>
+            </header>
+            <BookSpaceForm
+              ariaLabel={`Réserver ${selectedSpace.name}`}
+              values={values}
+              onChange={handleChange}
+              onSubmit={handleSubmit}
+              isPending={bookMutation.isPending}
+              isSuccess={bookMutation.isSuccess}
+              errorMessage={
+                formError ?? (bookMutation.isError ? bookErrorMessage(bookMutation.error) : null)
+              }
+              successMessage={successMessageFromResult(lastResult)}
+              conflicts={lastResult?.conflicts ?? []}
+              onStartAnother={startAnotherBooking}
+            />
+          </>
+        )}
+
+        {selectedSpace && !bookingOpen && (
           <>
             <header className={styles.detailHeader}>
               <h2 className={styles.detailTitle}>{selectedSpace.name}</h2>
-              <p className={styles.detailStatus}>{OCCUPANCY_LABEL[selectedOccupancy.status]}</p>
-              {selectedOccupancyCaption && (
-                <p className={styles.detailSlot}>{selectedOccupancyCaption}</p>
-              )}
+              <p className={`${styles.detailStatus} ${statusToneClass}`}>
+                {detailStatusLine(selectedOccupancy, selectedSpace.spaceType)}
+              </p>
             </header>
 
             {selectedSpace.photoUrl ? (
@@ -394,46 +482,65 @@ export default function FloorPlanPage() {
               />
             ) : (
               <div className={styles.photoPlaceholder} aria-hidden="true">
-                Pas encore de photo
+                photo de {selectedSpace.spaceType === 'MEETING_ROOM' ? 'la salle' : 'l’espace'}
               </div>
             )}
 
             <p className={styles.detailLine}>
-              Capacité : {selectedSpace.capacity} place{selectedSpace.capacity > 1 ? 's' : ''}
+              capacité : {selectedSpace.capacity} place
+              {selectedSpace.capacity > 1 ? 's' : ''}
             </p>
 
             {selectedEquipment.length > 0 && (
-              <ul className={styles.tagList}>
-                {selectedEquipment.map((label) => (
-                  <li key={label} className={styles.tag}>
-                    {label}
-                  </li>
-                ))}
-              </ul>
+              <div className={styles.equipmentBlock}>
+                <p className={styles.blockLabel}>équipements</p>
+                <ul className={styles.tagList}>
+                  {selectedEquipment.map((label) => (
+                    <li key={label} className={styles.tag}>
+                      {label}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
 
-            {!bookingOpen && (
-              <Button type="button" fullWidth onClick={() => setBookingOpen(true)}>
-                {reserveLabel}
-              </Button>
-            )}
+            <div className={styles.freeSlotsBlock}>
+              <p className={styles.blockLabel}>prochains créneaux libres</p>
+              {availabilityQuery.isPending && (
+                <p className={styles.muted}>Chargement des créneaux…</p>
+              )}
+              {availabilityQuery.isError && (
+                <p className={styles.muted}>Impossible de charger les créneaux.</p>
+              )}
+              {availabilityQuery.isSuccess && freeSlots.length === 0 && (
+                <p className={styles.muted}>Aucun créneau libre aujourd’hui ou demain.</p>
+              )}
+              {freeSlots.length > 0 && (
+                <ul className={styles.freeSlotList}>
+                  {freeSlots.map((slot) => (
+                    <li key={`${slot.dayIso}-${slot.start}-${slot.end}`}>
+                      <button
+                        type="button"
+                        className={styles.freeSlot}
+                        onClick={() =>
+                          openBookingForm({
+                            date: slot.dateFr,
+                            start: slot.start,
+                            end: slot.end,
+                          })
+                        }
+                      >
+                        {slot.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
 
-            {bookingOpen && (
-              <BookSpaceForm
-                ariaLabel={`Réserver ${selectedSpace.name}`}
-                values={values}
-                onChange={handleChange}
-                onSubmit={handleSubmit}
-                isPending={bookMutation.isPending}
-                isSuccess={bookMutation.isSuccess}
-                errorMessage={
-                  formError ?? (bookMutation.isError ? bookErrorMessage(bookMutation.error) : null)
-                }
-                successMessage={successMessageFromResult(lastResult)}
-                conflicts={lastResult?.conflicts ?? []}
-                onStartAnother={startAnotherBooking}
-              />
-            )}
+            <Button type="button" fullWidth onClick={() => openBookingForm()}>
+              {reserveLabel}
+            </Button>
           </>
         )}
       </aside>
