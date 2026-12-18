@@ -12,6 +12,7 @@ function createGetCurrentMember({ memberRepository }) {
       memberId: member.id,
       email: member.email.value,
       role: member.role,
+      accountStatus: member.accountStatus,
       firstName: member.firstName,
       lastName: member.lastName,
       phone: member.phone,

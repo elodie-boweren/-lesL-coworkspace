@@ -2,9 +2,7 @@
 const acceptanceRedSpecs = [
   'bookRecurringSlot\\.test\\.js',
   'bookingRecurringRoutes\\.test\\.js',
-  'deactivateMember\\.test\\.js',
   'getDashboard\\.test\\.js',
-  'memberStatusRoutes\\.test\\.js',
   'onRegistrationApproved\\.test\\.js',
   'reportingRoutes\\.test\\.js',
   'sendBookingReminders\\.test\\.js',

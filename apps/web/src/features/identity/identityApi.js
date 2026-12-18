@@ -8,7 +8,7 @@ import { apiGet, apiPatch, apiPost } from '../../lib/apiClient.js';
  *     401 → wrong credentials (INVALID_CREDENTIALS)
  *     403 → account not active yet (ACCOUNT_NOT_ACTIVE, message explains why)
  *   GET  /auth/me            (Bearer token)
- *     200 → { memberId, email, role, firstName?, lastName?, phone? }
+ *     200 → { memberId, email, role, accountStatus, firstName?, lastName?, phone? }
  *   PATCH /auth/me           { firstName?, lastName?, phone? }
  *     200 → updated profile (same shape as GET /auth/me)
  *   POST /auth/register      { firstName, lastName, email, password }
@@ -31,13 +31,15 @@ function toSessionMember(profile) {
 }
 
 /**
- * Loads the authenticated member profile (name, email, role).
- * @returns {Promise<{ id: string, email: string, role: string, firstName?: string|null, lastName?: string|null }>}
+ * Loads the authenticated member profile (name, email, role, status).
+ * Pass `token` to override the global session token (e.g. right after login).
+ * @returns {Promise<{ id: string, email: string, role: string, accountStatus?: string, firstName?: string|null, lastName?: string|null, phone?: string|null }>}
  */
 export async function fetchCurrentMember(token) {
-  const profile = await apiGet('/auth/me', {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  const profile = await apiGet(
+    '/auth/me',
+    token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+  );
   return toSessionMember(profile);
 }
 

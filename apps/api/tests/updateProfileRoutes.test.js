@@ -63,6 +63,7 @@ describe('PATCH /auth/me', () => {
       memberId: MEMBER_ID,
       email: 'camille@example.com',
       role: 'MEMBER',
+      accountStatus: 'ACTIVE',
       firstName: 'Camille',
       lastName: 'Martin',
       phone: '06 12 34 56 78',

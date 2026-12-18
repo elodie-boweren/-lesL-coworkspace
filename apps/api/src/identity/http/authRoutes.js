@@ -180,11 +180,20 @@ async function authRoutes(app) {
 
   const meProfileResponse = {
     type: 'object',
-    required: ['memberId', 'email', 'role'],
+    required: ['memberId', 'email', 'role', 'accountStatus'],
     properties: {
       memberId: { type: 'string' },
       email: { type: 'string', format: 'email' },
       role: { type: 'string', enum: ['MEMBER', 'ADMIN'] },
+      accountStatus: {
+        type: 'string',
+        enum: [
+          'PENDING_EMAIL_VERIFICATION',
+          'PENDING_APPROVAL',
+          'ACTIVE',
+          'INACTIVE',
+        ],
+      },
       firstName: { type: ['string', 'null'] },
       lastName: { type: ['string', 'null'] },
       phone: { type: ['string', 'null'] },

@@ -1,10 +1,10 @@
-import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import Button from '../components/ui/Button.jsx';
 import TextField from '../components/ui/TextField.jsx';
 import { useAuth } from '../features/identity/authContext.js';
 import { updateProfileErrorMessage } from '../features/identity/errorMessages.js';
-import { updateProfile } from '../features/identity/identityApi.js';
+import { fetchCurrentMember, updateProfile } from '../features/identity/identityApi.js';
 import { validateProfile } from '../features/identity/validation.js';
 import styles from './ProfilePage.module.css';
 
@@ -16,11 +16,33 @@ export default function ProfilePage() {
     phone: member?.phone ?? '',
   });
   const [errors, setErrors] = useState({});
+  const isDeactivated = member?.accountStatus === 'INACTIVE';
+
+  const profileQuery = useQuery({
+    queryKey: ['auth', 'me', 'profile'],
+    queryFn: () => fetchCurrentMember(),
+  });
+
+  useEffect(() => {
+    if (!profileQuery.data) return;
+    updateMember({
+      accountStatus: profileQuery.data.accountStatus,
+      firstName: profileQuery.data.firstName,
+      lastName: profileQuery.data.lastName,
+      phone: profileQuery.data.phone,
+    });
+    setValues({
+      firstName: profileQuery.data.firstName ?? '',
+      lastName: profileQuery.data.lastName ?? '',
+      phone: profileQuery.data.phone ?? '',
+    });
+  }, [profileQuery.data, updateMember]);
 
   const mutation = useMutation({
     mutationFn: updateProfile,
     onSuccess: (profile) => {
       updateMember({
+        accountStatus: profile.accountStatus,
         firstName: profile.firstName,
         lastName: profile.lastName,
         phone: profile.phone,
@@ -58,6 +80,13 @@ export default function ProfilePage() {
         </p>
       </header>
 
+      {isDeactivated && (
+        <p role="status" className={styles.deactivatedBanner}>
+          Compte désactivé — vous ne pouvez plus réserver. Contactez un administrateur pour
+          réactiver l’accès.
+        </p>
+      )}
+
       <form className={styles.form} onSubmit={handleSubmit} noValidate aria-label="Modifier le profil">
         {mutation.isSuccess && (
           <p role="status" className={styles.success}>
@@ -87,6 +116,7 @@ export default function ProfilePage() {
             onChange={handleChange}
             error={errors.firstName}
             required
+            disabled={isDeactivated}
           />
           <TextField
             label="nom"
@@ -96,6 +126,7 @@ export default function ProfilePage() {
             onChange={handleChange}
             error={errors.lastName}
             required
+            disabled={isDeactivated}
           />
         </div>
         <TextField
@@ -107,10 +138,11 @@ export default function ProfilePage() {
           value={values.phone}
           onChange={handleChange}
           error={errors.phone}
+          disabled={isDeactivated}
         />
 
         <div className={styles.actions}>
-          <Button type="submit" disabled={mutation.isPending}>
+          <Button type="submit" disabled={mutation.isPending || isDeactivated}>
             {mutation.isPending ? 'Enregistrement…' : 'Enregistrer'}
           </Button>
         </div>

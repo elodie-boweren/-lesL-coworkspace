@@ -68,6 +68,52 @@ async function adminMemberRoutes(app) {
       return toMemberResponse(member);
     },
   );
+
+  app.post(
+    '/admin/members/:id/deactivate',
+    {
+      onRequest: [app.authenticate, app.requireAdmin],
+      schema: {
+        tags: ['Admin'],
+        summary: 'Deactivate an active member',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: { id: { type: 'string', format: 'uuid' } },
+        },
+      },
+    },
+    async (request) => {
+      const { id } = memberIdParams.parse(request.params);
+      // Free upcoming slots before locking the account out.
+      await app.booking.cancelFutureBookingsForMember({ memberId: id });
+      const member = await app.identity.deactivateMember({ memberId: id });
+      return toMemberResponse(member);
+    },
+  );
+
+  app.post(
+    '/admin/members/:id/reactivate',
+    {
+      onRequest: [app.authenticate, app.requireAdmin],
+      schema: {
+        tags: ['Admin'],
+        summary: 'Reactivate an inactive member',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: { id: { type: 'string', format: 'uuid' } },
+        },
+      },
+    },
+    async (request) => {
+      const { id } = memberIdParams.parse(request.params);
+      const member = await app.identity.reactivateMember({ memberId: id });
+      return toMemberResponse(member);
+    },
+  );
 }
 
 module.exports = adminMemberRoutes;

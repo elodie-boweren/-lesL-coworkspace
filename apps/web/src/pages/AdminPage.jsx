@@ -9,22 +9,34 @@ import {
   clearSpacePhoto,
   createEquipment,
   createSpace,
+  deactivateMember,
   deleteEquipment,
   detachEquipmentFromSpace,
   listEquipment,
+  listMembers,
   listPendingMembers,
   listSpaces,
+  reactivateMember,
   unarchiveSpace,
   updateEquipment,
   updateSpace,
   uploadSpacePhoto,
 } from '../features/admin/adminApi.js';
 import { adminErrorMessage } from '../features/admin/errorMessages.js';
+import { useAuth } from '../features/identity/authContext.js';
 import styles from './AdminPage.module.css';
 
 function memberDisplayName(member) {
   const fullName = [member.firstName, member.lastName].filter(Boolean).join(' ').trim();
   return fullName || member.email;
+}
+
+function accountStatusLabel(status) {
+  if (status === 'ACTIVE') return 'actif';
+  if (status === 'INACTIVE') return 'inactif';
+  if (status === 'PENDING_APPROVAL') return 'en attente d’approbation';
+  if (status === 'PENDING_EMAIL_VERIFICATION') return 'e-mail non confirmé';
+  return status;
 }
 
 function spaceTypeLabel(spaceType) {
@@ -39,6 +51,7 @@ function invalidateCatalog(queryClient) {
 
 export default function AdminPage() {
   const queryClient = useQueryClient();
+  const { member: currentMember } = useAuth();
   const modalTitleId = useId();
   const [spaceForm, setSpaceForm] = useState({
     name: '',
@@ -52,6 +65,7 @@ export default function AdminPage() {
   const [selectedSpaceId, setSelectedSpaceId] = useState(null);
   const [attachEquipmentId, setAttachEquipmentId] = useState('');
   const [approveMessage, setApproveMessage] = useState('');
+  const [memberStatusMessage, setMemberStatusMessage] = useState('');
   const [spaceMessage, setSpaceMessage] = useState('');
   const [equipmentMessage, setEquipmentMessage] = useState('');
   const [modalMessage, setModalMessage] = useState('');
@@ -60,6 +74,15 @@ export default function AdminPage() {
     queryKey: ['admin', 'pending-members'],
     queryFn: listPendingMembers,
   });
+
+  const membersQuery = useQuery({
+    queryKey: ['admin', 'members'],
+    queryFn: listMembers,
+  });
+
+  const managedMembers = (membersQuery.data ?? []).filter(
+    (member) => member.accountStatus === 'ACTIVE' || member.accountStatus === 'INACTIVE',
+  );
 
   const spacesQuery = useQuery({
     queryKey: ['admin', 'spaces'],
@@ -105,8 +128,30 @@ export default function AdminPage() {
     onSuccess: () => {
       setApproveMessage('Membre approuvé.');
       queryClient.invalidateQueries({ queryKey: ['admin', 'pending-members'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'members'] });
     },
   });
+
+  const deactivateMutation = useMutation({
+    mutationFn: deactivateMember,
+    onSuccess: () => {
+      setMemberStatusMessage('Compte désactivé.');
+      queryClient.invalidateQueries({ queryKey: ['admin', 'members'] });
+    },
+  });
+
+  const reactivateMutation = useMutation({
+    mutationFn: reactivateMember,
+    onSuccess: () => {
+      setMemberStatusMessage('Compte réactivé.');
+      queryClient.invalidateQueries({ queryKey: ['admin', 'members'] });
+    },
+  });
+
+  const memberStatusError =
+    deactivateMutation.error ?? reactivateMutation.error ?? null;
+  const memberStatusPending =
+    deactivateMutation.isPending || reactivateMutation.isPending;
 
   const createSpaceMutation = useMutation({
     mutationFn: createSpace,
@@ -375,6 +420,85 @@ export default function AdminPage() {
                 </Button>
               </li>
             ))}
+          </ul>
+        )}
+      </section>
+
+      <section className={styles.section} aria-labelledby="members-title">
+        <h2 id="members-title" className={styles.sectionTitle}>
+          Membres
+        </h2>
+
+        {membersQuery.isError && (
+          <p role="alert" className={styles.alert}>
+            {adminErrorMessage(membersQuery.error)}
+          </p>
+        )}
+        {memberStatusError && (
+          <p role="alert" className={styles.alert}>
+            {adminErrorMessage(memberStatusError)}
+          </p>
+        )}
+        {memberStatusMessage && (
+          <p role="status" className={styles.status}>
+            {memberStatusMessage}
+          </p>
+        )}
+
+        {membersQuery.isPending && <p className={styles.muted}>Chargement…</p>}
+
+        {membersQuery.isSuccess && managedMembers.length === 0 && (
+          <p className={styles.muted}>Aucun membre actif ou inactif pour le moment.</p>
+        )}
+
+        {membersQuery.isSuccess && managedMembers.length > 0 && (
+          <ul className={styles.list}>
+            {managedMembers.map((member) => {
+              const isSelf = member.id === currentMember?.id;
+              const isInactive = member.accountStatus === 'INACTIVE';
+              return (
+                <li
+                  key={member.id}
+                  className={`${styles.row} ${isInactive ? styles.rowArchived : ''}`}
+                >
+                  <div className={styles.rowMain}>
+                    <p className={styles.rowTitle}>{memberDisplayName(member)}</p>
+                    <p className={styles.rowMeta}>
+                      {member.email} · {accountStatusLabel(member.accountStatus)}
+                      {member.role === 'ADMIN' ? ' · admin' : ''}
+                    </p>
+                  </div>
+                  {isInactive ? (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setMemberStatusMessage('');
+                        reactivateMutation.mutate(member.id);
+                      }}
+                      disabled={memberStatusPending}
+                    >
+                      Réactiver
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        const confirmed = window.confirm(
+                          `Attention : suspendre ce compte annulera toutes ses réservations à venir.\n\nDésactiver ${memberDisplayName(member)} ?`,
+                        );
+                        if (!confirmed) return;
+                        setMemberStatusMessage('');
+                        deactivateMutation.mutate(member.id);
+                      }}
+                      disabled={memberStatusPending || isSelf}
+                    >
+                      Désactiver
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

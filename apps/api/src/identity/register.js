@@ -14,6 +14,8 @@ const { createLogIn } = require('./application/logIn');
 const { createGetCurrentMember } = require('./application/getCurrentMember');
 const { createUpdateProfile } = require('./application/updateProfile');
 const { createApproveRegistration } = require('./application/approveRegistration');
+const { createDeactivateMember } = require('./application/deactivateMember');
+const { createReactivateMember } = require('./application/reactivateMember');
 const { createListMembers } = require('./application/listMembers');
 
 function registerIdentity(app, { eventBus, ...overrides } = {}) {
@@ -78,6 +80,8 @@ function registerIdentity(app, { eventBus, ...overrides } = {}) {
       memberRepository,
       eventBus,
     }),
+    deactivateMember: createDeactivateMember({ memberRepository }),
+    reactivateMember: createReactivateMember({ memberRepository }),
     listMembers: createListMembers({ memberRepository }),
   });
 }

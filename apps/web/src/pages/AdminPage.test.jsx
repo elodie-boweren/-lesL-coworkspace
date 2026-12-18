@@ -12,23 +12,65 @@ const PENDING = [
   },
 ];
 
+const ACTIVE_MEMBERS = [
+  {
+    id: 'm-active',
+    email: 'active@example.com',
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    role: 'MEMBER',
+    accountStatus: 'ACTIVE',
+  },
+  {
+    id: ADMIN.id,
+    email: ADMIN.email,
+    firstName: ADMIN.firstName,
+    lastName: ADMIN.lastName,
+    role: 'ADMIN',
+    accountStatus: 'ACTIVE',
+  },
+];
+
+function mockAdminFetches({
+  pending = PENDING,
+  members = ACTIVE_MEMBERS,
+  onMemberAction,
+} = {}) {
+  return vi.fn().mockImplementation((url, options) => {
+    const path = String(url);
+    if (path.includes('/approve') && options?.method === 'POST') {
+      return Promise.resolve(jsonResponse({ id: 'm-pending', accountStatus: 'ACTIVE' }));
+    }
+    if (path.includes('/deactivate') && options?.method === 'POST') {
+      onMemberAction?.('deactivate', path);
+      return Promise.resolve(jsonResponse({ id: 'm-active', accountStatus: 'INACTIVE' }));
+    }
+    if (path.includes('/reactivate') && options?.method === 'POST') {
+      onMemberAction?.('reactivate', path);
+      return Promise.resolve(jsonResponse({ id: 'm-active', accountStatus: 'ACTIVE' }));
+    }
+    if (path.includes('/admin/members') && path.includes('PENDING_APPROVAL')) {
+      return Promise.resolve(jsonResponse(pending));
+    }
+    if (path.includes('/admin/members')) {
+      return Promise.resolve(jsonResponse(members));
+    }
+    if (path.includes('/spaces')) {
+      return Promise.resolve(jsonResponse([]));
+    }
+    if (path.includes('/equipment')) {
+      return Promise.resolve(jsonResponse([]));
+    }
+    if (path.includes('/admin/dashboard')) {
+      return Promise.resolve(jsonResponse({ todayBookingsCount: 0, weeklyOccupancyRate: 0 }));
+    }
+    return Promise.resolve(jsonResponse({}));
+  });
+}
+
 describe('AdminPage pending members (acceptance AD-A01)', () => {
   it('lists members waiting for approval', async () => {
-    const fetchMock = vi.fn().mockImplementation((url) => {
-      if (String(url).includes('/admin/members')) {
-        return Promise.resolve(jsonResponse(PENDING));
-      }
-      if (String(url).includes('/spaces')) {
-        return Promise.resolve(jsonResponse([]));
-      }
-      if (String(url).includes('/equipment')) {
-        return Promise.resolve(jsonResponse([]));
-      }
-      if (String(url).includes('/admin/dashboard')) {
-        return Promise.resolve(jsonResponse({ todayBookingsCount: 0, weeklyOccupancyRate: 0 }));
-      }
-      return Promise.resolve(jsonResponse({}));
-    });
+    const fetchMock = mockAdminFetches();
     vi.stubGlobal('fetch', fetchMock);
     renderWithRouter('/admin', { member: ADMIN });
 
@@ -38,33 +80,15 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
     const pendingSection = screen.getByRole('region', { name: /inscriptions en attente/i });
     expect(within(pendingSection).getByText(/Camille Durand/i)).toBeInTheDocument();
 
-    const listCall = fetchMock.mock.calls.find(([url]) => String(url).includes('/admin/members'));
+    const listCall = fetchMock.mock.calls.find(([url]) =>
+      String(url).includes('status=PENDING_APPROVAL'),
+    );
     expect(listCall?.[0]).toMatch(/status=PENDING_APPROVAL/);
     expect(listCall?.[1].headers.Authorization).toBe('Bearer test-token');
   });
 
   it('approves a pending member from the list', async () => {
-    const fetchMock = vi.fn().mockImplementation((url, options) => {
-      if (
-        String(url).includes('/admin/members') &&
-        (!options || options.method === 'GET' || !options.method)
-      ) {
-        return Promise.resolve(jsonResponse(PENDING));
-      }
-      if (String(url).includes('/approve') && options?.method === 'POST') {
-        return Promise.resolve(jsonResponse({ id: 'm-pending', accountStatus: 'ACTIVE' }));
-      }
-      if (String(url).includes('/spaces')) {
-        return Promise.resolve(jsonResponse([]));
-      }
-      if (String(url).includes('/equipment')) {
-        return Promise.resolve(jsonResponse([]));
-      }
-      if (String(url).includes('/admin/dashboard')) {
-        return Promise.resolve(jsonResponse({ todayBookingsCount: 0, weeklyOccupancyRate: 0 }));
-      }
-      return Promise.resolve(jsonResponse({}));
-    });
+    const fetchMock = mockAdminFetches();
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
     renderWithRouter('/admin', { member: ADMIN });
@@ -78,6 +102,50 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
       ([url, options]) => String(url).includes('/approve') && options?.method === 'POST',
     );
     expect(approveCall?.[0]).toBe('/api/admin/members/m-pending/approve');
+  });
+
+  it('lists active members and can deactivate one after confirmation', async () => {
+    const fetchMock = mockAdminFetches();
+    vi.stubGlobal('fetch', fetchMock);
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const user = userEvent.setup();
+    renderWithRouter('/admin', { member: ADMIN });
+
+    expect(await screen.findByText(/Ada Lovelace/i)).toBeInTheDocument();
+    const membersSection = screen.getByRole('region', { name: /^membres$/i });
+    const adaRow = within(membersSection).getByText(/Ada Lovelace/i).closest('li');
+    expect(adaRow).toBeTruthy();
+    expect(within(adaRow).getByText(/actif/i)).toBeInTheDocument();
+
+    await user.click(within(adaRow).getByRole('button', { name: /désactiver/i }));
+    expect(confirmSpy).toHaveBeenCalledWith(expect.stringMatching(/annulera toutes ses réservations/i));
+    expect(await screen.findByText(/compte désactivé/i)).toBeInTheDocument();
+
+    const deactivateCall = fetchMock.mock.calls.find(
+      ([url, options]) => String(url).includes('/deactivate') && options?.method === 'POST',
+    );
+    expect(deactivateCall?.[0]).toBe('/api/admin/members/m-active/deactivate');
+    confirmSpy.mockRestore();
+  });
+
+  it('does not deactivate when the admin cancels the confirmation', async () => {
+    const fetchMock = mockAdminFetches();
+    vi.stubGlobal('fetch', fetchMock);
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const user = userEvent.setup();
+    renderWithRouter('/admin', { member: ADMIN });
+
+    expect(await screen.findByText(/Ada Lovelace/i)).toBeInTheDocument();
+    const membersSection = screen.getByRole('region', { name: /^membres$/i });
+    const adaRow = within(membersSection).getByText(/Ada Lovelace/i).closest('li');
+    await user.click(within(adaRow).getByRole('button', { name: /désactiver/i }));
+
+    expect(
+      fetchMock.mock.calls.some(
+        ([url, options]) => String(url).includes('/deactivate') && options?.method === 'POST',
+      ),
+    ).toBe(false);
+    confirmSpy.mockRestore();
   });
 
   it('keeps members away from administration content', async () => {

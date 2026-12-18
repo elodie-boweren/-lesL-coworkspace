@@ -3,8 +3,9 @@ import { apiDelete, apiGet, apiPatch, apiPost, apiUpload } from '../../lib/apiCl
 /**
  * Admin HTTP helpers.
  *
- *   GET  /admin/members?status=PENDING_APPROVAL
+ *   GET  /admin/members?status=PENDING_APPROVAL|ACTIVE|INACTIVE
  *   POST /admin/members/:id/approve
+ *   POST /admin/members/:id/deactivate | /reactivate
  *   GET  /spaces?includeArchived=true
  *   POST /spaces
  *   PATCH /spaces/:id  { name?, capacity? }
@@ -21,8 +22,20 @@ export function listPendingMembers() {
   return apiGet('/admin/members?status=PENDING_APPROVAL');
 }
 
+export function listMembers() {
+  return apiGet('/admin/members');
+}
+
 export function approveMember(memberId) {
   return apiPost(`/admin/members/${memberId}/approve`);
+}
+
+export function deactivateMember(memberId) {
+  return apiPost(`/admin/members/${memberId}/deactivate`);
+}
+
+export function reactivateMember(memberId) {
+  return apiPost(`/admin/members/${memberId}/reactivate`);
 }
 
 export function listSpaces({ includeArchived = false } = {}) {

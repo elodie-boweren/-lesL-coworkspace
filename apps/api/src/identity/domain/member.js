@@ -66,6 +66,26 @@ class Member {
     this.accountStatus = AccountStatus.ACTIVE;
   }
 
+  /** Admin deactivates an ACTIVE member (no login / booking). */
+  deactivate() {
+    if (this.accountStatus !== AccountStatus.ACTIVE) {
+      throw new InvalidAccountStatusError(
+        'Seuls les comptes actifs peuvent être désactivés.',
+      );
+    }
+    this.accountStatus = AccountStatus.INACTIVE;
+  }
+
+  /** Admin restores an INACTIVE member to ACTIVE. */
+  reactivate() {
+    if (this.accountStatus !== AccountStatus.INACTIVE) {
+      throw new InvalidAccountStatusError(
+        'Seuls les comptes désactivés peuvent être réactivés.',
+      );
+    }
+    this.accountStatus = AccountStatus.ACTIVE;
+  }
+
   /** ID-03: only ACTIVE members can log in. */
   assertCanLogIn() {
     if (this.accountStatus !== AccountStatus.ACTIVE) {

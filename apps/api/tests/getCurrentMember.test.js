@@ -57,6 +57,7 @@ describe('GET /auth/me', () => {
       memberId: MEMBER_ID,
       email: 'camille@example.com',
       role: 'MEMBER',
+      accountStatus: 'ACTIVE',
       firstName: 'Camille',
       lastName: 'Durand',
       phone: '06 00 00 00 00',

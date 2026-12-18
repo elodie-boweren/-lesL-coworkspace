@@ -6,6 +6,9 @@ const {
 const { createPrismaSpaceRepository } = require('../catalog/infrastructure/prismaSpaceRepository');
 const { createBookSpace } = require('./application/bookSpace');
 const { createCancelBooking } = require('./application/cancelBooking');
+const {
+  createCancelFutureBookingsForMember,
+} = require('./application/cancelFutureBookingsForMember');
 const { createRescheduleBooking } = require('./application/rescheduleBooking');
 const { createListMyBookings } = require('./application/listMyBookings');
 const { createListSpaceOccupancy } = require('./application/listSpaceOccupancy');
@@ -66,6 +69,10 @@ function registerBooking(app, { eventBus, ...overrides } = {}) {
       idGenerator: overrides.idGenerator,
     }),
     cancelBooking: createCancelBooking(deps),
+    cancelFutureBookingsForMember: createCancelFutureBookingsForMember({
+      ...deps,
+      logger: app.log,
+    }),
     rescheduleBooking: createRescheduleBooking(deps),
     listMyBookings: createListMyBookings({
       bookingRepository,
