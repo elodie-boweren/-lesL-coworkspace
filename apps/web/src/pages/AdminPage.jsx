@@ -12,6 +12,7 @@ import {
   deactivateMember,
   deleteEquipment,
   detachEquipmentFromSpace,
+  fetchDashboard,
   listEquipment,
   listMembers,
   listPendingMembers,
@@ -70,6 +71,11 @@ export default function AdminPage() {
   const [equipmentMessage, setEquipmentMessage] = useState('');
   const [modalMessage, setModalMessage] = useState('');
 
+  const dashboardQuery = useQuery({
+    queryKey: ['admin', 'dashboard'],
+    queryFn: fetchDashboard,
+  });
+
   const pendingQuery = useQuery({
     queryKey: ['admin', 'pending-members'],
     queryFn: listPendingMembers,
@@ -83,6 +89,15 @@ export default function AdminPage() {
   const managedMembers = (membersQuery.data ?? []).filter(
     (member) => member.accountStatus === 'ACTIVE' || member.accountStatus === 'INACTIVE',
   );
+  const activeMembers = managedMembers.filter((member) => member.accountStatus === 'ACTIVE');
+  const inactiveMembers = managedMembers.filter((member) => member.accountStatus === 'INACTIVE');
+  const pendingCount = pendingQuery.data?.length ?? 0;
+  const occupancyRatio = dashboardQuery.data?.weeklyOccupancyRate ?? 0;
+  const occupancyPercent = occupancyRatio * 100;
+  const occupancyLabel = new Intl.NumberFormat('fr-FR', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(occupancyPercent);
 
   const spacesQuery = useQuery({
     queryKey: ['admin', 'spaces'],
@@ -343,6 +358,48 @@ export default function AdminPage() {
     updateEquipmentMutation.error ||
     deleteEquipmentMutation.error;
 
+  const renderMemberRow = (member) => {
+    const isSelf = member.id === currentMember?.id;
+    const isInactive = member.accountStatus === 'INACTIVE';
+    const actionLabel = isInactive
+      ? `Activer ${memberDisplayName(member)}`
+      : isSelf
+        ? `${memberDisplayName(member)} — votre compte`
+        : `Désactiver ${memberDisplayName(member)}`;
+    return (
+      <li key={member.id}>
+        <button
+          type="button"
+          className={`${styles.compactRow} ${styles.memberRow} ${
+            isInactive ? styles.rowArchived : ''
+          }`}
+          aria-label={actionLabel}
+          disabled={memberStatusPending || (!isInactive && isSelf)}
+          onClick={() => {
+            setMemberStatusMessage('');
+            if (isInactive) {
+              reactivateMutation.mutate(member.id);
+              return;
+            }
+            const confirmed = window.confirm(
+              `Attention : suspendre ce compte annulera toutes ses réservations à venir.\n\nDésactiver ${memberDisplayName(member)} ?`,
+            );
+            if (!confirmed) return;
+            deactivateMutation.mutate(member.id);
+          }}
+        >
+          <span className={styles.rowMain}>
+            <span className={styles.rowTitle}>{memberDisplayName(member)}</span>
+            <span className={styles.rowMeta}>
+              {accountStatusLabel(member.accountStatus)}
+              {member.role === 'ADMIN' ? ' · admin' : ''}
+            </span>
+          </span>
+        </button>
+      </li>
+    );
+  };
+
   const renderSpaceRow = (space, { archived = false } = {}) => {
     const equipmentLabels =
       space.spaceType === 'MEETING_ROOM' && (space.equipment ?? []).length > 0
@@ -373,136 +430,47 @@ export default function AdminPage() {
         Administration
       </h1>
 
-      <section className={styles.section} aria-labelledby="pending-title">
-        <h2 id="pending-title" className={styles.sectionTitle}>
-          Inscriptions en attente
-        </h2>
-
-        {pendingQuery.isError && (
-          <p role="alert" className={styles.alert}>
-            {adminErrorMessage(pendingQuery.error)}
+      <section className={styles.kpiRow} aria-label="Tableau de bord">
+        <article className={styles.kpiCard}>
+          <p className={styles.kpiLabel}>Réservations du jour</p>
+          <p className={styles.kpiValue}>
+            {dashboardQuery.isPending ? '…' : (dashboardQuery.data?.todayBookingsCount ?? '—')}
           </p>
-        )}
-        {approveMutation.isError && (
-          <p role="alert" className={styles.alert}>
-            {adminErrorMessage(approveMutation.error)}
+          {dashboardQuery.isError && (
+            <p role="alert" className={styles.kpiError}>
+              {adminErrorMessage(dashboardQuery.error)}
+            </p>
+          )}
+        </article>
+
+        <article className={styles.kpiCard}>
+          <p className={styles.kpiLabel}>Taux d&apos;occupation de la semaine</p>
+          <p className={styles.kpiValue}>
+            {dashboardQuery.isPending ? '…' : `${occupancyLabel} %`}
           </p>
-        )}
-        {approveMessage && (
-          <p role="status" className={styles.status}>
-            {approveMessage}
-          </p>
-        )}
+          <div
+            className={styles.kpiBar}
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={dashboardQuery.isPending ? 0 : occupancyPercent}
+            aria-label="Taux d'occupation de la semaine"
+          >
+            <span
+              className={styles.kpiBarFill}
+              style={{ width: `${Math.min(100, Math.max(0, occupancyPercent))}%` }}
+            />
+          </div>
+        </article>
 
-        {pendingQuery.isPending && <p className={styles.muted}>Chargement…</p>}
-
-        {pendingQuery.isSuccess && pendingQuery.data.length === 0 && (
-          <p className={styles.muted}>Aucune inscription en attente.</p>
-        )}
-
-        {pendingQuery.isSuccess && pendingQuery.data.length > 0 && (
-          <ul className={styles.list}>
-            {pendingQuery.data.map((member) => (
-              <li key={member.id} className={styles.row}>
-                <div className={styles.rowMain}>
-                  <p className={styles.rowTitle}>{memberDisplayName(member)}</p>
-                  <p className={styles.rowMeta}>{member.email}</p>
-                </div>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setApproveMessage('');
-                    approveMutation.mutate(member.id);
-                  }}
-                  disabled={approveMutation.isPending}
-                >
-                  Approuver
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <article className={styles.kpiCard}>
+          <p className={styles.kpiLabel}>Inscriptions à valider</p>
+          <p className={styles.kpiValue}>{pendingQuery.isPending ? '…' : pendingCount}</p>
+        </article>
       </section>
 
-      <section className={styles.section} aria-labelledby="members-title">
-        <h2 id="members-title" className={styles.sectionTitle}>
-          Membres
-        </h2>
-
-        {membersQuery.isError && (
-          <p role="alert" className={styles.alert}>
-            {adminErrorMessage(membersQuery.error)}
-          </p>
-        )}
-        {memberStatusError && (
-          <p role="alert" className={styles.alert}>
-            {adminErrorMessage(memberStatusError)}
-          </p>
-        )}
-        {memberStatusMessage && (
-          <p role="status" className={styles.status}>
-            {memberStatusMessage}
-          </p>
-        )}
-
-        {membersQuery.isPending && <p className={styles.muted}>Chargement…</p>}
-
-        {membersQuery.isSuccess && managedMembers.length === 0 && (
-          <p className={styles.muted}>Aucun membre actif ou inactif pour le moment.</p>
-        )}
-
-        {membersQuery.isSuccess && managedMembers.length > 0 && (
-          <ul className={styles.list}>
-            {managedMembers.map((member) => {
-              const isSelf = member.id === currentMember?.id;
-              const isInactive = member.accountStatus === 'INACTIVE';
-              return (
-                <li
-                  key={member.id}
-                  className={`${styles.row} ${isInactive ? styles.rowArchived : ''}`}
-                >
-                  <div className={styles.rowMain}>
-                    <p className={styles.rowTitle}>{memberDisplayName(member)}</p>
-                    <p className={styles.rowMeta}>
-                      {member.email} · {accountStatusLabel(member.accountStatus)}
-                      {member.role === 'ADMIN' ? ' · admin' : ''}
-                    </p>
-                  </div>
-                  {isInactive ? (
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        setMemberStatusMessage('');
-                        reactivateMutation.mutate(member.id);
-                      }}
-                      disabled={memberStatusPending}
-                    >
-                      Réactiver
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => {
-                        const confirmed = window.confirm(
-                          `Attention : suspendre ce compte annulera toutes ses réservations à venir.\n\nDésactiver ${memberDisplayName(member)} ?`,
-                        );
-                        if (!confirmed) return;
-                        setMemberStatusMessage('');
-                        deactivateMutation.mutate(member.id);
-                      }}
-                      disabled={memberStatusPending || isSelf}
-                    >
-                      Désactiver
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
+      <div className={styles.mainGrid}>
+        <div className={styles.mainColumn}>
       <section className={styles.section} aria-labelledby="equipment-title">
         <h2 id="equipment-title" className={styles.sectionTitle}>
           Équipements
@@ -687,6 +655,102 @@ export default function AdminPage() {
           </>
         )}
       </section>
+        </div>
+
+        <aside className={styles.membersColumn} aria-label="Membres">
+          <section className={styles.section} aria-labelledby="members-title">
+            <h2 id="members-title" className={styles.sectionTitle}>
+              Membres
+            </h2>
+
+            {(pendingQuery.isError || approveMutation.isError) && (
+              <p role="alert" className={styles.alert}>
+                {adminErrorMessage(pendingQuery.error || approveMutation.error)}
+              </p>
+            )}
+            {approveMessage && (
+              <p role="status" className={styles.status}>
+                {approveMessage}
+              </p>
+            )}
+
+            <details className={styles.fold} open>
+              <summary className={styles.foldSummary} id="pending-title">
+                à valider ({pendingQuery.isPending ? '…' : pendingCount})
+              </summary>
+              <section aria-labelledby="pending-title">
+                {pendingQuery.isPending && <p className={styles.muted}>Chargement…</p>}
+                {pendingQuery.isSuccess && pendingQuery.data.length === 0 && (
+                  <p className={styles.muted}>Aucune inscription en attente.</p>
+                )}
+                {pendingQuery.isSuccess && pendingQuery.data.length > 0 && (
+                  <ul className={styles.compactList}>
+                    {pendingQuery.data.map((member) => (
+                      <li key={member.id} className={styles.compactRow}>
+                        <div className={styles.rowMain}>
+                          <p className={styles.rowTitle}>{memberDisplayName(member)}</p>
+                          <p className={styles.rowMeta}>{member.email}</p>
+                        </div>
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            setApproveMessage('');
+                            approveMutation.mutate(member.id);
+                          }}
+                          disabled={approveMutation.isPending}
+                        >
+                          Valider
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </details>
+
+            {(membersQuery.isError || memberStatusError) && (
+              <p role="alert" className={styles.alert}>
+                {adminErrorMessage(membersQuery.error || memberStatusError)}
+              </p>
+            )}
+            {memberStatusMessage && (
+              <p role="status" className={styles.status}>
+                {memberStatusMessage}
+              </p>
+            )}
+
+            <details className={styles.fold} open>
+              <summary className={styles.foldSummary} id="managed-members-title">
+                liste ({membersQuery.isPending ? '…' : activeMembers.length})
+              </summary>
+              <section aria-labelledby="managed-members-title">
+                {membersQuery.isPending && <p className={styles.muted}>Chargement…</p>}
+                {membersQuery.isSuccess && activeMembers.length === 0 && (
+                  <p className={styles.muted}>Aucun membre actif pour le moment.</p>
+                )}
+                {membersQuery.isSuccess && activeMembers.length > 0 && (
+                  <ul className={styles.compactList}>{activeMembers.map(renderMemberRow)}</ul>
+                )}
+              </section>
+            </details>
+
+            <details className={styles.fold}>
+              <summary className={styles.foldSummary} id="inactive-members-title">
+                inactifs ({membersQuery.isPending ? '…' : inactiveMembers.length})
+              </summary>
+              <section aria-labelledby="inactive-members-title">
+                {membersQuery.isPending && <p className={styles.muted}>Chargement…</p>}
+                {membersQuery.isSuccess && inactiveMembers.length === 0 && (
+                  <p className={styles.muted}>Aucun compte inactif.</p>
+                )}
+                {membersQuery.isSuccess && inactiveMembers.length > 0 && (
+                  <ul className={styles.compactList}>{inactiveMembers.map(renderMemberRow)}</ul>
+                )}
+              </section>
+            </details>
+          </section>
+        </aside>
+      </div>
 
       {selectedSpace && (
         <div className={styles.modalRoot}>

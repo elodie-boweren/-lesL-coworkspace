@@ -15,6 +15,8 @@ const { errorHandler } = require('./shared/http/errorHandler');
 const { createEventBus } = require('./shared/eventBus');
 const { registerNotification } = require('./notification/register');
 const { registerIdentity } = require('./identity/register');
+const { registerReporting } = require('./reporting/register');
+const reportingRoutes = require('./reporting/http/reportingRoutes');
 
 function buildApp(options = {}) {
   const {
@@ -24,6 +26,7 @@ function buildApp(options = {}) {
     identity,
     catalog,
     booking,
+    reporting,
     ...fastifyOpts
   } = options;
   const app = Fastify(fastifyOpts);
@@ -34,6 +37,7 @@ function buildApp(options = {}) {
   registerIdentity(app, { eventBus, ...identity });
   registerCatalog(app, catalog);
   registerBooking(app, { eventBus, ...booking });
+  registerReporting(app, reporting);
 
   const uploadRoot = app.catalog.spacePhotoStorage?.rootDir ?? path.join(process.cwd(), 'uploads');
 
@@ -53,6 +57,7 @@ function buildApp(options = {}) {
   app.register(adminMemberRoutes);
   app.register(catalogRoutes);
   app.register(bookingRoutes);
+  app.register(reportingRoutes);
 
   return app;
 }

@@ -1,8 +1,6 @@
 /** Red TDD handoff specs (missing application/HTTP until colleagues implement). */
 const acceptanceRedSpecs = [
-  'getDashboard\\.test\\.js',
   'onRegistrationApproved\\.test\\.js',
-  'reportingRoutes\\.test\\.js',
 ];
 
 module.exports = {

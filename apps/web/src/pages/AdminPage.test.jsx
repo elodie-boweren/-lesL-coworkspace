@@ -77,8 +77,10 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
     expect(await screen.findByText('pending@example.com')).toBeInTheDocument();
     const spacesCall = fetchMock.mock.calls.find(([url]) => String(url).includes('/spaces'));
     expect(spacesCall?.[0]).toMatch(/includeArchived=true/);
-    const pendingSection = screen.getByRole('region', { name: /inscriptions en attente/i });
-    expect(within(pendingSection).getByText(/Camille Durand/i)).toBeInTheDocument();
+    const membersSection = screen.getByRole('region', { name: /^membres$/i });
+    expect(within(membersSection).getByText(/à valider \(1\)/i)).toBeInTheDocument();
+    expect(within(membersSection).getByText('pending@example.com')).toBeInTheDocument();
+    expect(within(membersSection).getByRole('button', { name: /^valider$/i })).toBeInTheDocument();
 
     const listCall = fetchMock.mock.calls.find(([url]) =>
       String(url).includes('status=PENDING_APPROVAL'),
@@ -94,7 +96,7 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
     renderWithRouter('/admin', { member: ADMIN });
 
     await screen.findByText('pending@example.com');
-    await user.click(screen.getByRole('button', { name: /approuver/i }));
+    await user.click(screen.getByRole('button', { name: /^valider$/i }));
 
     expect(await screen.findByRole('status')).toHaveTextContent(/approuvé/i);
 
@@ -117,7 +119,7 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
     expect(adaRow).toBeTruthy();
     expect(within(adaRow).getByText(/actif/i)).toBeInTheDocument();
 
-    await user.click(within(adaRow).getByRole('button', { name: /désactiver/i }));
+    await user.click(within(adaRow).getByRole('button', { name: /désactiver Ada Lovelace/i }));
     expect(confirmSpy).toHaveBeenCalledWith(expect.stringMatching(/annulera toutes ses réservations/i));
     expect(await screen.findByText(/compte désactivé/i)).toBeInTheDocument();
 
@@ -126,6 +128,34 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
     );
     expect(deactivateCall?.[0]).toBe('/api/admin/members/m-active/deactivate');
     confirmSpy.mockRestore();
+  });
+
+  it('keeps inactive accounts in a collapsed list at the bottom', async () => {
+    const fetchMock = mockAdminFetches({
+      members: [
+        ...ACTIVE_MEMBERS,
+        {
+          id: 'm-inactive',
+          email: 'inactive@example.com',
+          firstName: 'Hugo',
+          lastName: 'Roux',
+          role: 'MEMBER',
+          accountStatus: 'INACTIVE',
+        },
+      ],
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderWithRouter('/admin', { member: ADMIN });
+
+    expect(await screen.findByText(/Ada Lovelace/i)).toBeInTheDocument();
+    const membersSection = screen.getByRole('region', { name: /^membres$/i });
+    const inactiveFold = within(membersSection).getByText(/inactifs \(1\)/i).closest('details');
+    expect(inactiveFold).not.toHaveAttribute('open');
+
+    await user.click(within(membersSection).getByText(/inactifs \(1\)/i));
+    expect(inactiveFold).toHaveAttribute('open');
+    expect(within(membersSection).getByText(/Hugo Roux/i)).toBeInTheDocument();
   });
 
   it('does not deactivate when the admin cancels the confirmation', async () => {
@@ -138,7 +168,7 @@ describe('AdminPage pending members (acceptance AD-A01)', () => {
     expect(await screen.findByText(/Ada Lovelace/i)).toBeInTheDocument();
     const membersSection = screen.getByRole('region', { name: /^membres$/i });
     const adaRow = within(membersSection).getByText(/Ada Lovelace/i).closest('li');
-    await user.click(within(adaRow).getByRole('button', { name: /désactiver/i }));
+    await user.click(within(adaRow).getByRole('button', { name: /désactiver Ada Lovelace/i }));
 
     expect(
       fetchMock.mock.calls.some(
@@ -283,7 +313,7 @@ describe('AdminPage spaces CRUD', () => {
 });
 
 describe('AdminPage dashboard (acceptance AD-A03)', () => {
-  it.fails('shows today’s bookings and weekly occupancy', async () => {
+  it('shows today’s bookings and weekly occupancy', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation((url) => {
@@ -310,7 +340,8 @@ describe('AdminPage dashboard (acceptance AD-A03)', () => {
     renderWithRouter('/admin', { member: ADMIN });
 
     const dashboard = await screen.findByRole('region', { name: /tableau de bord/i });
-    expect(within(dashboard).getByText('4')).toBeInTheDocument();
-    expect(within(dashboard).getByText(/32\s*%/)).toBeInTheDocument();
+    expect(await within(dashboard).findByText('4')).toBeInTheDocument();
+    expect(within(dashboard).getByText(/32[,.]0\s*%/)).toBeInTheDocument();
+    expect(within(dashboard).getByText('0')).toBeInTheDocument();
   });
 });

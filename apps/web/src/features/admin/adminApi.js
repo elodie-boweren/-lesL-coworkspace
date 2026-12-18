@@ -3,6 +3,7 @@ import { apiDelete, apiGet, apiPatch, apiPost, apiUpload } from '../../lib/apiCl
 /**
  * Admin HTTP helpers.
  *
+ *   GET  /admin/dashboard          → { todayBookingsCount, weeklyOccupancyRate, week? }
  *   GET  /admin/members?status=PENDING_APPROVAL|ACTIVE|INACTIVE
  *   POST /admin/members/:id/approve
  *   POST /admin/members/:id/deactivate | /reactivate
@@ -17,6 +18,10 @@ import { apiDelete, apiGet, apiPatch, apiPost, apiUpload } from '../../lib/apiCl
  *   GET|POST /equipment
  *   PATCH|DELETE /equipment/:id
  */
+
+export function fetchDashboard() {
+  return apiGet('/admin/dashboard');
+}
 
 export function listPendingMembers() {
   return apiGet('/admin/members?status=PENDING_APPROVAL');
