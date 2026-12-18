@@ -123,6 +123,18 @@ function createPrismaBookingRepository(prisma) {
       });
       return rows.map(toDomain);
     },
+
+    /** Confirmed bookings whose start is in [from, to) — used by the 24h reminder job. */
+    async findConfirmedStartingBetween(from, to) {
+      const rows = await prisma.booking.findMany({
+        where: {
+          status: BookingStatus.CONFIRMED,
+          startsAt: { gte: from, lt: to },
+        },
+        orderBy: { startsAt: 'asc' },
+      });
+      return rows.map(toDomain);
+    },
   };
 }
 

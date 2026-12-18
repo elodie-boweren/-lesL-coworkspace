@@ -8,6 +8,5 @@ module.exports = {
     '**/tests/getDashboard.test.js',
     '**/tests/onRegistrationApproved.test.js',
     '**/tests/reportingRoutes.test.js',
-    '**/tests/sendBookingReminders.test.js',
   ],
 };

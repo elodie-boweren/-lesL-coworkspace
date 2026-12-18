@@ -3,7 +3,6 @@ const acceptanceRedSpecs = [
   'getDashboard\\.test\\.js',
   'onRegistrationApproved\\.test\\.js',
   'reportingRoutes\\.test\\.js',
-  'sendBookingReminders\\.test\\.js',
 ];
 
 module.exports = {

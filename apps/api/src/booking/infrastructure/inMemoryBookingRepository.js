@@ -53,6 +53,12 @@ function createInMemoryBookingRepository(initialBookings = []) {
       );
     },
 
+    async findConfirmedStartingBetween(from, to) {
+      return [...rows.values()].filter(
+        (b) => b.isActive() && b.timeSlot.start >= from && b.timeSlot.start < to,
+      );
+    },
+
     /** Test helper */
     all() {
       return [...rows.values()];

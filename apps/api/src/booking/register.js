@@ -14,6 +14,8 @@ const { createRescheduleBooking } = require('./application/rescheduleBooking');
 const { createListMyBookings } = require('./application/listMyBookings');
 const { createListSpaceOccupancy } = require('./application/listSpaceOccupancy');
 const { createGetWeeklyAvailability } = require('./application/getWeeklyAvailability');
+const { createSendBookingReminders } = require('./application/sendBookingReminders');
+const { createPrismaReminderLog } = require('../notification/infrastructure/prismaReminderLog');
 
 function createMemberDirectory(memberRepository) {
   return {
@@ -90,6 +92,15 @@ function registerBooking(app, { eventBus, ...overrides } = {}) {
     getWeeklyAvailability: createGetWeeklyAvailability({
       bookingRepository,
       spaceDirectory,
+    }),
+    sendBookingReminders: createSendBookingReminders({
+      bookingRepository,
+      memberDirectory,
+      spaceDirectory,
+      emailSender: overrides.emailSender ?? app.emailSender,
+      reminderLog: overrides.reminderLog ?? createPrismaReminderLog(prisma),
+      now,
+      logger: app.log,
     }),
   });
 }
