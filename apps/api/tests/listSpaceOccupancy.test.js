@@ -38,7 +38,26 @@ describe('listSpaceOccupancy', () => {
     ]);
   });
 
-  it('marks a space SOON when the next booking is later today', async () => {
+  it('marks a space SOON when the next booking starts within 2 hours', async () => {
+    const bookingRepository = createInMemoryBookingRepository([
+      confirmedBooking({
+        id: 'b1',
+        spaceId: 'desk-1',
+        start: at('14:00'),
+        end: at('15:00'),
+      }),
+    ]);
+    const listSpaceOccupancy = createListSpaceOccupancy({
+      bookingRepository,
+      now: () => at('12:00'),
+    });
+
+    await expect(listSpaceOccupancy()).resolves.toEqual([
+      expect.objectContaining({ spaceId: 'desk-1', status: OccupancyStatus.SOON }),
+    ]);
+  });
+
+  it('keeps a space free when the next booking is more than 2 hours away', async () => {
     const bookingRepository = createInMemoryBookingRepository([
       confirmedBooking({
         id: 'b1',
@@ -52,9 +71,7 @@ describe('listSpaceOccupancy', () => {
       now: () => at('10:00'),
     });
 
-    await expect(listSpaceOccupancy()).resolves.toEqual([
-      expect.objectContaining({ spaceId: 'desk-1', status: OccupancyStatus.SOON }),
-    ]);
+    await expect(listSpaceOccupancy()).resolves.toEqual([]);
   });
 
   it('omits free spaces from the response', async () => {

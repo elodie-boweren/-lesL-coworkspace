@@ -111,22 +111,25 @@ async function authRoutes(app) {
       onRequest: [app.authenticate],
       schema: {
         tags: ['Auth'],
-        summary: 'Current member from the Bearer token',
+        summary: 'Current member profile from the Bearer token',
         security: [{ bearerAuth: [] }],
         response: {
           200: {
             type: 'object',
-            required: ['memberId', 'role'],
+            required: ['memberId', 'email', 'role'],
             properties: {
               memberId: { type: 'string' },
+              email: { type: 'string', format: 'email' },
               role: { type: 'string', enum: ['MEMBER', 'ADMIN'] },
+              firstName: { type: ['string', 'null'] },
+              lastName: { type: ['string', 'null'] },
             },
           },
         },
       },
     },
     async (request) => {
-      return { memberId: request.user.sub, role: request.user.role };
+      return app.identity.getCurrentMember({ memberId: request.user.sub });
     },
   );
 }

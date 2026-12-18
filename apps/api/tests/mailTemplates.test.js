@@ -28,6 +28,9 @@ describe('mailTemplates', () => {
     expect(mail.subject).toMatch(/Confirmation/i);
     expect(mail.text).toContain('Desk 12');
     expect(mail.text).toContain('Ada');
+    // 09:00Z → 10:00 Europe/Paris in winter — no raw ISO for members.
+    expect(mail.text).toMatch(/de 10:00 à 12:00/);
+    expect(mail.text).not.toMatch(/T09:00:00/);
   });
 
   it('builds 24h reminder', () => {

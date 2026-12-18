@@ -48,8 +48,35 @@ describe('FloorPlanPage (acceptance SC-A01 / list spaces)', () => {
     );
     renderWithRouter('/plan', { member: MEMBER });
 
-    expect(await screen.findByRole('button', { name: /poste 01 — occupé/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /poste 01 — occupé \(jusqu’à 11:00\)/i }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /salle ada — libre/i })).toBeInTheDocument();
+  });
+
+  it('shows the upcoming slot on rooms marked Réservé bientôt', async () => {
+    vi.stubGlobal(
+      'fetch',
+      mockSpacesFetch(SPACES, [
+        {
+          spaceId: 'room-1',
+          status: 'SOON',
+          startsAt: '2026-12-18T13:00:00.000Z',
+          endsAt: '2026-12-18T14:00:00.000Z',
+        },
+      ]),
+    );
+    renderWithRouter('/plan', { member: MEMBER });
+
+    const room = await screen.findByRole('button', {
+      name: /salle ada — réservé bientôt \(14:00–15:00\)/i,
+    });
+    expect(within(room).getByText('14:00–15:00')).toBeInTheDocument();
+
+    fireEvent.click(room);
+    const detail = screen.getByRole('complementary', { name: /détail de l'espace/i });
+    expect(within(detail).getByText('Réservé bientôt')).toBeInTheDocument();
+    expect(within(detail).getByText('14:00–15:00')).toBeInTheDocument();
   });
 
   it('filters meeting rooms via GET /spaces?type=MEETING_ROOM', async () => {

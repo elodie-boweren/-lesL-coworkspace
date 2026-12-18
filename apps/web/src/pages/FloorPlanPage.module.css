@@ -261,6 +261,13 @@
   font-weight: 600;
 }
 
+.roomSlot {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  line-height: 1.2;
+}
+
 .detail {
   display: flex;
   flex-direction: column;
@@ -294,6 +301,12 @@
   font-size: 0.875rem;
   color: #2f6b3c;
   font-weight: 600;
+}
+
+.detailSlot {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
 }
 
 .photo,

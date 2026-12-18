@@ -5,6 +5,13 @@ import Button from '../components/ui/Button.jsx';
 import { createBooking, listOccupancy } from '../features/booking/bookingApi.js';
 import { bookErrorMessage, catalogErrorMessage } from '../features/booking/errorMessages.js';
 import { listSpaces } from '../features/catalog/catalogApi.js';
+import {
+  formatParisTime,
+  formatParisTimeRange,
+  frDateToIsoValue,
+  isoDateToFr,
+  toIsoDateTime,
+} from '../lib/parisDateTime.js';
 import styles from './FloorPlanPage.module.css';
 
 const TYPE_FILTERS = [
@@ -31,6 +38,21 @@ const OCCUPANCY_LABEL = {
   BUSY: 'Occupé',
 };
 
+const FREE_OCCUPANCY = { status: OCCUPANCY.FREE, startsAt: null, endsAt: null };
+
+function occupancyCaption(info) {
+  if (!info?.startsAt || !info?.endsAt) return null;
+  if (info.status === OCCUPANCY.SOON) return formatParisTimeRange(info.startsAt, info.endsAt);
+  if (info.status === OCCUPANCY.BUSY) return `jusqu’à ${formatParisTime(info.endsAt)}`;
+  return null;
+}
+
+function occupancyAriaLabel(spaceName, info) {
+  const label = OCCUPANCY_LABEL[info.status] ?? OCCUPANCY_LABEL.FREE;
+  const caption = occupancyCaption(info);
+  return caption ? `${spaceName} — ${label} (${caption})` : `${spaceName} — ${label}`;
+}
+
 function deskShortLabel(name) {
   const match = String(name).match(/Poste\s+(\d+)/i);
   return match ? `P${Number(match[1])}` : name;
@@ -38,26 +60,6 @@ function deskShortLabel(name) {
 
 function spaceEquipmentLabels(space) {
   return (space.equipment ?? []).map((item) => item.label);
-}
-
-/** Parses a French calendar date `jj/mm/aaaa` (also accepts `-` separators). */
-function parseFrDate(date) {
-  const match = /^(\d{2})[/.-](\d{2})[/.-](\d{4})$/.exec(String(date ?? '').trim());
-  if (!match) return null;
-  const [, day, month, year] = match;
-  return { year, month, day };
-}
-
-function frDateToIsoValue(date) {
-  const parsed = parseFrDate(date);
-  return parsed ? `${parsed.year}-${parsed.month}-${parsed.day}` : '';
-}
-
-function isoDateToFr(isoDate) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate ?? ''));
-  if (!match) return '';
-  const [, year, month, day] = match;
-  return `${day}/${month}/${year}`;
 }
 
 function timeToPickerValue(time) {
@@ -68,30 +70,6 @@ function timeToPickerValue(time) {
 function normalizeTimeValue(time) {
   const match = /^(\d{2}):(\d{2})/.exec(String(time ?? '').trim());
   return match ? `${match[1]}:${match[2]}` : '';
-}
-
-/** Builds an ISO instant from French date + 24h time (`jj/mm/aaaa` + `HH:mm`). */
-function toIsoDateTime(date, time) {
-  const frDate = parseFrDate(date);
-  const timeMatch = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(String(time ?? '').trim());
-  if (!frDate || !timeMatch) return null;
-  const [, hours, minutes, seconds = '00'] = timeMatch;
-  const hour = Number(hours);
-  const minute = Number(minutes);
-  if (hour > 23 || minute > 59) return null;
-  const parsed = new Date(
-    `${frDate.year}-${frDate.month}-${frDate.day}T${hours}:${minutes}:${seconds}`,
-  );
-  if (Number.isNaN(parsed.getTime())) return null;
-  // Reject impossible calendar dates that JS would roll over (e.g. 31/02).
-  if (
-    parsed.getFullYear() !== Number(frDate.year) ||
-    parsed.getMonth() + 1 !== Number(frDate.month) ||
-    parsed.getDate() !== Number(frDate.day)
-  ) {
-    return null;
-  }
-  return parsed.toISOString();
 }
 
 /**
@@ -201,12 +179,16 @@ export default function FloorPlanPage() {
   const occupancyBySpaceId = useMemo(() => {
     const map = new Map();
     for (const item of occupancyQuery.data ?? []) {
-      map.set(item.spaceId, item.status);
+      map.set(item.spaceId, {
+        status: item.status,
+        startsAt: item.startsAt,
+        endsAt: item.endsAt,
+      });
     }
     return map;
   }, [occupancyQuery.data]);
 
-  const spaceOccupancy = (spaceId) => occupancyBySpaceId.get(spaceId) ?? OCCUPANCY.FREE;
+  const spaceOccupancy = (spaceId) => occupancyBySpaceId.get(spaceId) ?? FREE_OCCUPANCY;
 
   const bookMutation = useMutation({
     mutationFn: createBooking,
@@ -298,7 +280,8 @@ export default function FloorPlanPage() {
   };
 
   const selectedEquipment = selectedSpace ? spaceEquipmentLabels(selectedSpace) : [];
-  const selectedOccupancy = selectedSpace ? spaceOccupancy(selectedSpace.id) : OCCUPANCY.FREE;
+  const selectedOccupancy = selectedSpace ? spaceOccupancy(selectedSpace.id) : FREE_OCCUPANCY;
+  const selectedOccupancyCaption = occupancyCaption(selectedOccupancy);
   const reserveLabel =
     selectedSpace?.spaceType === 'MEETING_ROOM' ? 'Réserver cette salle' : 'Réserver ce poste';
 
@@ -405,10 +388,10 @@ export default function FloorPlanPage() {
                   <li key={space.id}>
                     <button
                       type="button"
-                      className={`${styles.deskTile} ${OCCUPANCY_STYLE[occupancy]} ${
+                      className={`${styles.deskTile} ${OCCUPANCY_STYLE[occupancy.status]} ${
                         selectedSpace?.id === space.id ? styles.tileSelected : ''
                       }`}
-                      aria-label={`${space.name} — ${OCCUPANCY_LABEL[occupancy]}`}
+                      aria-label={occupancyAriaLabel(space.name, occupancy)}
                       aria-pressed={selectedSpace?.id === space.id}
                       onClick={() => openBookForm(space)}
                     >
@@ -429,14 +412,15 @@ export default function FloorPlanPage() {
               {rooms.map((space) => {
                 const labels = spaceEquipmentLabels(space);
                 const occupancy = spaceOccupancy(space.id);
+                const caption = occupancyCaption(occupancy);
                 return (
                   <li key={space.id}>
                     <button
                       type="button"
-                      className={`${styles.roomCard} ${OCCUPANCY_STYLE[occupancy]} ${
+                      className={`${styles.roomCard} ${OCCUPANCY_STYLE[occupancy.status]} ${
                         selectedSpace?.id === space.id ? styles.tileSelected : ''
                       }`}
-                      aria-label={`${space.name} — ${OCCUPANCY_LABEL[occupancy]}`}
+                      aria-label={occupancyAriaLabel(space.name, occupancy)}
                       aria-pressed={selectedSpace?.id === space.id}
                       onClick={() => openBookForm(space)}
                     >
@@ -445,7 +429,8 @@ export default function FloorPlanPage() {
                         {space.capacity} places
                         {labels.length > 0 ? ` · ${labels.join(', ')}` : ''}
                       </span>
-                      <span className={styles.roomStatus}>{OCCUPANCY_LABEL[occupancy]}</span>
+                      <span className={styles.roomStatus}>{OCCUPANCY_LABEL[occupancy.status]}</span>
+                      {caption && <span className={styles.roomSlot}>{caption}</span>}
                     </button>
                   </li>
                 );
@@ -464,7 +449,10 @@ export default function FloorPlanPage() {
           <>
             <header className={styles.detailHeader}>
               <h2 className={styles.detailTitle}>{selectedSpace.name}</h2>
-              <p className={styles.detailStatus}>{OCCUPANCY_LABEL[selectedOccupancy]}</p>
+              <p className={styles.detailStatus}>{OCCUPANCY_LABEL[selectedOccupancy.status]}</p>
+              {selectedOccupancyCaption && (
+                <p className={styles.detailSlot}>{selectedOccupancyCaption}</p>
+              )}
             </header>
 
             {selectedSpace.photoUrl ? (

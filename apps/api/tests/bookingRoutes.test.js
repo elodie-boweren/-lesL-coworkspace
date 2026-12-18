@@ -115,7 +115,8 @@ describe('booking HTTP routes', () => {
   });
 
   describe('GET /occupancy', () => {
-    it('returns SOON for a confirmed booking later today', async () => {
+    it('returns SOON for a confirmed booking starting within 2 hours', async () => {
+      // NOW is 08:00; booking at 10:00 is exactly at the 2h boundary (inclusive).
       await bookingRepository.save(
         Booking.book({
           id: 'occ-soon',

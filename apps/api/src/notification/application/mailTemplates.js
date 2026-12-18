@@ -3,6 +3,23 @@
  * Aligned with docs/use-cases.md (main) — System automated emails.
  */
 
+const { BookingRules } = require('../../booking/domain/bookingRules');
+
+const parisDateFormatter = new Intl.DateTimeFormat('fr-FR', {
+  timeZone: BookingRules.TIME_ZONE,
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+const parisTimeFormatter = new Intl.DateTimeFormat('fr-FR', {
+  timeZone: BookingRules.TIME_ZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 function bookingConfirmationEmail({ to, memberName, spaceName, startsAt, endsAt }) {
   const when = formatSlot(startsAt, endsAt);
   return {
@@ -215,10 +232,22 @@ function greet(memberName) {
   return `Bonjour ${memberName || ''},`.trim();
 }
 
+function toDate(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** Human-readable slot in Europe/Paris, e.g. "Lundi 1 décembre 2026, de 10:00 à 12:00". */
 function formatSlot(startsAt, endsAt) {
-  const start = startsAt instanceof Date ? startsAt.toISOString() : String(startsAt);
-  const end = endsAt instanceof Date ? endsAt.toISOString() : String(endsAt);
-  return `${start} → ${end}`;
+  const start = toDate(startsAt);
+  const end = toDate(endsAt);
+  if (!start || !end) return '—';
+
+  const day = parisDateFormatter.format(start);
+  const dayLabel = day.charAt(0).toUpperCase() + day.slice(1);
+  const startTime = parisTimeFormatter.format(start);
+  const endTime = parisTimeFormatter.format(end);
+  return `${dayLabel}, de ${startTime} à ${endTime}`;
 }
 
 module.exports = {

@@ -1,37 +1,25 @@
 const { OccupancyStatus } = require('../domain/occupancyStatus');
-const { BookingRules } = require('../domain/bookingRules');
 
-const parisClock = new Intl.DateTimeFormat('en-GB', {
-  timeZone: BookingRules.TIME_ZONE,
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-
-/** Milliseconds until closing time (19:00) in Europe/Paris for the calendar day of `now`. */
-function msUntilParisClosing(now) {
-  const parts = Object.fromEntries(
-    parisClock.formatToParts(now).map((part) => [part.type, part.value]),
-  );
-  const minutesNow = Number(parts.hour) * 60 + Number(parts.minute);
-  const remaining = BookingRules.CLOSING_TIME_MINUTES - minutesNow;
-  return Math.max(0, remaining) * 60_000;
-}
+/** How far ahead a confirmed booking counts as « réservé bientôt ». */
+const SOON_WINDOW_MS = 2 * 60 * 60 * 1000;
 
 /**
  * ListSpaceOccupancy — privacy-safe live status per space for the floor plan.
  * BUSY = a confirmed booking covers `now`.
- * SOON = free now, but a confirmed booking starts before closing today (Europe/Paris).
+ * SOON = free now, but a confirmed booking starts within the next 2 hours.
  */
-function createListSpaceOccupancy({ bookingRepository, now = () => new Date() }) {
+function createListSpaceOccupancy({
+  bookingRepository,
+  now = () => new Date(),
+  soonWindowMs = SOON_WINDOW_MS,
+}) {
   return async function listSpaceOccupancy() {
     const at = now();
-    const windowEnd = new Date(at.getTime() + msUntilParisClosing(at));
-    // Still detect in-progress bookings even after closing.
-    const rangeEnd = windowEnd > at ? windowEnd : new Date(at.getTime() + 1);
+    const rangeEnd = new Date(at.getTime() + soonWindowMs);
+    // Overlap query is half-open on `to`; nudge past rangeEnd so a start exactly in 2h is included.
     const bookings = await bookingRepository.findConfirmedOverlappingRange({
       from: at,
-      to: rangeEnd,
+      to: new Date(rangeEnd.getTime() + 1),
     });
 
     /** @type {Map<string, { status: string, startsAt: Date, endsAt: Date }>} */
@@ -41,7 +29,7 @@ function createListSpaceOccupancy({ bookingRepository, now = () => new Date() })
       const start = booking.timeSlot.start;
       const end = booking.timeSlot.end;
       const isBusy = start <= at && at < end;
-      const isSoon = !isBusy && at < start && start < rangeEnd;
+      const isSoon = !isBusy && at < start && start <= rangeEnd;
       if (!isBusy && !isSoon) continue;
 
       const nextStatus = isBusy ? OccupancyStatus.BUSY : OccupancyStatus.SOON;
@@ -66,4 +54,4 @@ function createListSpaceOccupancy({ bookingRepository, now = () => new Date() })
   };
 }
 
-module.exports = { createListSpaceOccupancy, msUntilParisClosing };
+module.exports = { createListSpaceOccupancy, SOON_WINDOW_MS };

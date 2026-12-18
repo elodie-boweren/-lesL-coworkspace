@@ -8,7 +8,7 @@ import { apiGet, apiPost } from '../../lib/apiClient.js';
  *     401 → wrong credentials (INVALID_CREDENTIALS)
  *     403 → account not active yet (ACCOUNT_NOT_ACTIVE, message explains why)
  *   GET  /auth/me            (Bearer token)
- *     200 → { memberId, role: 'MEMBER' | 'ADMIN' }
+ *     200 → { memberId, email, role, firstName?, lastName? }
  *   POST /auth/register      { firstName, lastName, email, password }
  *     201 → account created (status PENDING_EMAIL_VERIFICATION)
  *     409 → email already used (EMAIL_ALREADY_USED)
@@ -18,18 +18,30 @@ import { apiGet, apiPost } from '../../lib/apiClient.js';
  *     409 → email already confirmed (EMAIL_ALREADY_VERIFIED)
  */
 
+function toSessionMember(profile) {
+  const { memberId, ...rest } = profile;
+  return { ...rest, id: memberId };
+}
+
+/**
+ * Loads the authenticated member profile (name, email, role).
+ * @returns {Promise<{ id: string, email: string, role: string, firstName?: string|null, lastName?: string|null }>}
+ */
+export async function fetchCurrentMember(token) {
+  const profile = await apiGet('/auth/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return toSessionMember(profile);
+}
+
 /**
  * Logs in, then asks the API who the member is (the token alone does not say).
- * @returns {Promise<{ token: string, member: { id: string, email: string, role: string } }>}
+ * @returns {Promise<{ token: string, member: { id: string, email: string, role: string, firstName?: string|null, lastName?: string|null } }>}
  */
 export async function logIn({ email, password }) {
   const { accessToken } = await apiPost('/auth/login', { email, password });
-  const { memberId, ...profile } = await apiGet('/auth/me', {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  // /auth/me only returns { memberId, role } for now: keep the email typed at log-in
-  // so the account menu has something to show. Any extra field (names…) is kept too.
-  return { token: accessToken, member: { email, ...profile, id: memberId } };
+  const member = await fetchCurrentMember(accessToken);
+  return { token: accessToken, member: { email, ...member } };
 }
 
 export const registerMember = ({ firstName, lastName, email, password }) =>

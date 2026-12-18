@@ -21,6 +21,26 @@ const BOOKINGS = [
   },
 ];
 
+const MIXED_BOOKINGS = [
+  ...BOOKINGS,
+  {
+    id: 'booking-past',
+    spaceId: 'desk-2',
+    spaceName: 'Poste 02',
+    startsAt: '2026-01-10T09:00:00.000Z',
+    endsAt: '2026-01-10T10:00:00.000Z',
+    status: 'CONFIRMED',
+  },
+  {
+    id: 'booking-cancelled',
+    spaceId: 'room-2',
+    spaceName: 'Salle Turing',
+    startsAt: '2027-04-01T09:00:00.000Z',
+    endsAt: '2027-04-01T10:00:00.000Z',
+    status: 'CANCELLED',
+  },
+];
+
 describe('MyBookingsPage (acceptance BK-A16)', () => {
   it('lists only the member bookings from GET /bookings', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(BOOKINGS));
@@ -77,11 +97,70 @@ describe('MyBookingsPage (acceptance BK-A16)', () => {
     vi.useRealTimers();
   });
 
-  it('shows an empty state when the member has no bookings', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse([])));
+  it('splits upcoming and past bookings into tabs', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2027-03-01T12:00:00.000Z'));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(MIXED_BOOKINGS)));
+    const user = userEvent.setup();
     renderWithRouter('/mes-reservations', { member: MEMBER });
 
-    expect(await screen.findByText(/aucune réservation/i)).toBeInTheDocument();
+    expect(await screen.findByText('Poste 01')).toBeInTheDocument();
+    expect(screen.getByText('Salle Ada')).toBeInTheDocument();
+    expect(screen.queryByText('Poste 02')).not.toBeInTheDocument();
+    expect(screen.queryByText('Salle Turing')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /passées/i }));
+
+    expect(await screen.findByText('Poste 02')).toBeInTheDocument();
+    expect(screen.getByText('Salle Turing')).toBeInTheDocument();
+    expect(screen.getByText('Terminée')).toBeInTheDocument();
+    expect(screen.getAllByText('Annulée').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('Poste 01')).not.toBeInTheDocument();
+
+    const cancelledCard = screen.getByText('Salle Turing').closest('li');
+    expect(cancelledCard.className).toMatch(/cardCancelled/);
+
+    vi.useRealTimers();
+  });
+
+  it('marks imminent bookings as locked and hides cancel', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // booking-1 starts 09:00Z → lock after 08:00Z
+    vi.setSystemTime(new Date('2027-03-15T08:30:00.000Z'));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(BOOKINGS)));
+    renderWithRouter('/mes-reservations', { member: MEMBER });
+
+    const imminentCard = (await screen.findByText('Poste 01')).closest('li');
+    expect(within(imminentCard).getByText('Confirmée')).toBeInTheDocument();
+    expect(within(imminentCard).getByText(/annulation fermée/i)).toBeInTheDocument();
+    expect(within(imminentCard).queryByRole('button', { name: /^annuler$/i })).not.toBeInTheDocument();
+    expect(imminentCard.className).toMatch(/cardImminent/);
+
+    const openCard = screen.getByText('Salle Ada').closest('li');
+    expect(within(openCard).getByRole('button', { name: /^annuler$/i })).toBeInTheDocument();
+
+    vi.useRealTimers();
+  });
+
+  it('shows an empty state when the member has no upcoming bookings', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse([
+          {
+            id: 'booking-cancelled',
+            spaceId: 'room-2',
+            spaceName: 'Salle Turing',
+            startsAt: '2027-04-01T09:00:00.000Z',
+            endsAt: '2027-04-01T10:00:00.000Z',
+            status: 'CANCELLED',
+          },
+        ]),
+      ),
+    );
+    renderWithRouter('/mes-reservations', { member: MEMBER });
+
+    expect(await screen.findByText(/aucune réservation à venir/i)).toBeInTheDocument();
   });
 
   it('explains when the bookings cannot be loaded', async () => {
