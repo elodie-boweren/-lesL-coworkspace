@@ -18,6 +18,7 @@ function createInMemoryMemberRepository(initialMembers = []) {
     accountStatus: member.accountStatus,
     firstName: member.firstName,
     lastName: member.lastName,
+    phone: member.phone ?? null,
   });
   const toDomain = (row) => new Member({ ...row });
 

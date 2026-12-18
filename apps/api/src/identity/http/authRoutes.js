@@ -4,6 +4,7 @@ const {
   verifyEmailBody,
   requestPasswordResetBody,
   resetPasswordBody,
+  updateProfileBody,
 } = require('./schema');
 
 async function authRoutes(app) {
@@ -177,6 +178,19 @@ async function authRoutes(app) {
     },
   );
 
+  const meProfileResponse = {
+    type: 'object',
+    required: ['memberId', 'email', 'role'],
+    properties: {
+      memberId: { type: 'string' },
+      email: { type: 'string', format: 'email' },
+      role: { type: 'string', enum: ['MEMBER', 'ADMIN'] },
+      firstName: { type: ['string', 'null'] },
+      lastName: { type: ['string', 'null'] },
+      phone: { type: ['string', 'null'] },
+    },
+  };
+
   app.get(
     '/auth/me',
     {
@@ -186,22 +200,42 @@ async function authRoutes(app) {
         summary: 'Current member profile from the Bearer token',
         security: [{ bearerAuth: [] }],
         response: {
-          200: {
-            type: 'object',
-            required: ['memberId', 'email', 'role'],
-            properties: {
-              memberId: { type: 'string' },
-              email: { type: 'string', format: 'email' },
-              role: { type: 'string', enum: ['MEMBER', 'ADMIN'] },
-              firstName: { type: ['string', 'null'] },
-              lastName: { type: ['string', 'null'] },
-            },
-          },
+          200: meProfileResponse,
         },
       },
     },
     async (request) => {
       return app.identity.getCurrentMember({ memberId: request.user.sub });
+    },
+  );
+
+  app.patch(
+    '/auth/me',
+    {
+      onRequest: [app.authenticate],
+      schema: {
+        tags: ['Auth'],
+        summary: 'Update current member profile (name, phone)',
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          properties: {
+            firstName: { type: ['string', 'null'], maxLength: 100 },
+            lastName: { type: ['string', 'null'], maxLength: 100 },
+            phone: { type: ['string', 'null'], maxLength: 30 },
+          },
+        },
+        response: {
+          200: meProfileResponse,
+        },
+      },
+    },
+    async (request) => {
+      const body = updateProfileBody.parse(request.body ?? {});
+      return app.identity.updateProfile({
+        memberId: request.user.sub,
+        ...body,
+      });
     },
   );
 }

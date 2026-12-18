@@ -14,6 +14,7 @@ function createGetCurrentMember({ memberRepository }) {
       role: member.role,
       firstName: member.firstName,
       lastName: member.lastName,
+      phone: member.phone,
     };
   };
 }

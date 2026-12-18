@@ -44,6 +44,13 @@
   overflow-wrap: anywhere;
 }
 
+.profileLink {
+  display: block;
+  margin: 0 0 var(--space-2);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
 .signOut {
   padding: 0;
   border: none;

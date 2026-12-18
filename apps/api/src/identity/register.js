@@ -12,6 +12,7 @@ const { createRequestPasswordReset } = require('./application/requestPasswordRes
 const { createResetPassword } = require('./application/resetPassword');
 const { createLogIn } = require('./application/logIn');
 const { createGetCurrentMember } = require('./application/getCurrentMember');
+const { createUpdateProfile } = require('./application/updateProfile');
 const { createApproveRegistration } = require('./application/approveRegistration');
 const { createListMembers } = require('./application/listMembers');
 
@@ -72,6 +73,7 @@ function registerIdentity(app, { eventBus, ...overrides } = {}) {
     resetPassword: createResetPassword(deps),
     logIn: createLogIn(deps),
     getCurrentMember: createGetCurrentMember(deps),
+    updateProfile: createUpdateProfile(deps),
     approveRegistration: createApproveRegistration({
       memberRepository,
       eventBus,

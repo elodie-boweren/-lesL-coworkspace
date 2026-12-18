@@ -22,6 +22,7 @@ describe('GET /auth/me', () => {
         accountStatus: AccountStatus.ACTIVE,
         firstName: 'Camille',
         lastName: 'Durand',
+        phone: '06 00 00 00 00',
       }),
     ]);
 
@@ -58,6 +59,7 @@ describe('GET /auth/me', () => {
       role: 'MEMBER',
       firstName: 'Camille',
       lastName: 'Durand',
+      phone: '06 00 00 00 00',
     });
   });
 

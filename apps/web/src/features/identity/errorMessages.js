@@ -50,3 +50,10 @@ export function resetPasswordErrorMessage(error) {
   if (error.status >= 500) return SERVER_ERROR;
   return serverMessage(error) ?? 'Ce lien est invalide ou a expiré.';
 }
+
+/** Turns a failed profile update into a message for the member. */
+export function updateProfileErrorMessage(error) {
+  if (!(error instanceof ApiError)) return NETWORK_ERROR;
+  if (error.status >= 500) return SERVER_ERROR;
+  return serverMessage(error) ?? 'Impossible d’enregistrer le profil. Réessayez.';
+}

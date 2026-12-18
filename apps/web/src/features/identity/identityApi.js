@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from '../../lib/apiClient.js';
+import { apiGet, apiPatch, apiPost } from '../../lib/apiClient.js';
 
 /*
  * Calls to the Identity & Access context of the API (apps/api/src/identity/http/authRoutes.js).
@@ -8,7 +8,9 @@ import { apiGet, apiPost } from '../../lib/apiClient.js';
  *     401 → wrong credentials (INVALID_CREDENTIALS)
  *     403 → account not active yet (ACCOUNT_NOT_ACTIVE, message explains why)
  *   GET  /auth/me            (Bearer token)
- *     200 → { memberId, email, role, firstName?, lastName? }
+ *     200 → { memberId, email, role, firstName?, lastName?, phone? }
+ *   PATCH /auth/me           { firstName?, lastName?, phone? }
+ *     200 → updated profile (same shape as GET /auth/me)
  *   POST /auth/register      { firstName, lastName, email, password }
  *     201 → account created (status PENDING_EMAIL_VERIFICATION)
  *     409 → email already used (EMAIL_ALREADY_USED)
@@ -59,3 +61,12 @@ export const requestPasswordReset = ({ email }) =>
 
 export const resetPassword = ({ token, password }) =>
   apiPost('/auth/reset-password', { token, password });
+
+/**
+ * Updates the authenticated member profile (name, phone).
+ * @returns {Promise<{ id: string, email: string, role: string, firstName?: string|null, lastName?: string|null, phone?: string|null }>}
+ */
+export async function updateProfile({ firstName, lastName, phone }) {
+  const profile = await apiPatch('/auth/me', { firstName, lastName, phone });
+  return toSessionMember(profile);
+}

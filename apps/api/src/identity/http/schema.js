@@ -31,10 +31,31 @@ const resetPasswordBody = z.object({
     .max(128, { error: 'Le mot de passe est trop long.' }),
 });
 
+const optionalName = z
+  .string()
+  .trim()
+  .min(1, { error: 'Ce champ ne peut pas être vide.' })
+  .max(100, { error: 'Ce champ est trop long.' })
+  .nullable()
+  .optional();
+
+const updateProfileBody = z.object({
+  firstName: optionalName,
+  lastName: optionalName,
+  phone: z
+    .string()
+    .trim()
+    .max(30, { error: 'Le numéro de téléphone est trop long.' })
+    .nullable()
+    .optional()
+    .transform((value) => (value === '' ? null : value)),
+});
+
 module.exports = {
   registerBody,
   logInBody,
   verifyEmailBody,
   requestPasswordResetBody,
   resetPasswordBody,
+  updateProfileBody,
 };

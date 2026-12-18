@@ -49,3 +49,11 @@ export function validateResetPassword({ password, passwordConfirmation }) {
   }
   return errors;
 }
+
+export function validateProfile({ firstName, lastName, phone }) {
+  const errors = {};
+  if (!firstName.trim()) errors.firstName = 'Le prénom est obligatoire.';
+  if (!lastName.trim()) errors.lastName = 'Le nom est obligatoire.';
+  if (phone.trim().length > 30) errors.phone = 'Le numéro est trop long.';
+  return errors;
+}

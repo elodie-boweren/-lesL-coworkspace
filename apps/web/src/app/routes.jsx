@@ -10,6 +10,7 @@ import ForgotPasswordPage from '../pages/ForgotPasswordPage.jsx';
 import LoginPage from '../pages/LoginPage.jsx';
 import MyBookingsPage from '../pages/MyBookingsPage.jsx';
 import NotFoundPage from '../pages/NotFoundPage.jsx';
+import ProfilePage from '../pages/ProfilePage.jsx';
 import RegisterPage from '../pages/RegisterPage.jsx';
 import ResetPasswordPage from '../pages/ResetPasswordPage.jsx';
 import VerifyEmailPage from '../pages/VerifyEmailPage.jsx';
@@ -41,6 +42,7 @@ export const routes = [
           { path: '/plan', element: <FloorPlanPage /> },
           { path: '/calendrier', element: <CalendarPage /> },
           { path: '/mes-reservations', element: <MyBookingsPage /> },
+          { path: '/profil', element: <ProfilePage /> },
           {
             element: <RequireAuth role={ROLES.ADMIN} />,
             children: [{ path: '/admin', element: <AdminPage /> }],

@@ -56,6 +56,18 @@ export default function AuthProvider({ children }) {
     queryClient.clear();
   }, [queryClient]);
 
+  const updateMember = useCallback((memberUpdate) => {
+    setSession((current) => {
+      if (!current) return current;
+      const next = {
+        ...current,
+        member: { ...current.member, ...memberUpdate },
+      };
+      storeSession(next);
+      return next;
+    });
+  }, []);
+
   // JWT expired while the navbar still showed a session → force a clean logout.
   useEffect(() => {
     setUnauthorizedHandler(() => {
@@ -93,8 +105,9 @@ export default function AuthProvider({ children }) {
       isAdmin: session?.member?.role === ROLES.ADMIN,
       signIn,
       signOut,
+      updateMember,
     }),
-    [session, signIn, signOut],
+    [session, signIn, signOut, updateMember],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

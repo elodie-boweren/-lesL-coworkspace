@@ -9,6 +9,7 @@ function toDomain(row) {
     accountStatus: row.accountStatus,
     firstName: row.firstName,
     lastName: row.lastName,
+    phone: row.phone,
   });
 }
 
@@ -32,6 +33,7 @@ function createPrismaMemberRepository(prisma) {
           accountStatus: m.accountStatus,
           firstName: m.firstName,
           lastName: m.lastName,
+          phone: m.phone,
         },
       });
     },
@@ -42,6 +44,7 @@ function createPrismaMemberRepository(prisma) {
           accountStatus: m.accountStatus,
           firstName: m.firstName,
           lastName: m.lastName,
+          phone: m.phone,
           passwordHash: m.passwordHash,
         },
       });
